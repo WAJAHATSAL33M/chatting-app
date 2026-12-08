@@ -15,8 +15,10 @@
     "build": "expo export --platform web"
   },
   "dependencies": {
+    "@expo-google-fonts/inter": "^0.4.2",
     "@expo/metro-runtime": "~55.0.0",
     "expo": "~55.0.32",
+    "expo-font": "~55.0.0",
     "expo-linear-gradient": "~55.0.18",
     "react": "19.2.0",
     "react-dom": "19.2.0",
