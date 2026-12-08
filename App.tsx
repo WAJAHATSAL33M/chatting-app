@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { TextInputProps } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-type Screen = 'welcome' | 'sign-up' | 'sign-in' | 'reset-password' | 'verify-email';
-type IconName = 'back' | 'person' | 'at' | 'mail' | 'lock' | 'eye' | 'eyeOff' | 'check';
-type FieldName = 'name' | 'username' | 'email' | 'password' | 'terms' | 'code';
+type Screen = 'welcome' | 'sign-up' | 'sign-in' | 'reset-password' | 'verify-email' | 'reset-link-sent' | 'new-password';
+type IconName = 'back' | 'person' | 'at' | 'mail' | 'lock' | 'eye' | 'eyeOff' | 'check' | 'brand' | 'heart' | 'shield' | 'arrow' | 'mailCheck' | 'key' | 'clock';
+type FieldName = 'name' | 'username' | 'email' | 'password' | 'terms' | 'code' | 'confirmation';
 type Errors = Partial<Record<FieldName, string>>;
 
 const routes: Record<Screen, string> = {
@@ -16,20 +16,30 @@ const routes: Record<Screen, string> = {
   'sign-in': 'Sign in',
   'reset-password': 'Reset password',
   'verify-email': 'Verify email',
+  'reset-link-sent': 'Check your email',
+  'new-password': 'Choose a password',
 };
 
 const iconPaths: Record<IconName, string> = {
   back: 'm15 18-6-6 6-6',
   person: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   at: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm0 0v2a2 2 0 0 0 4 0v-2a8 8 0 1 0-4 7',
-  mail: 'M3 5h18v14H3z M3 6l9 7 9-7',
-  lock: 'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3',
+  mail: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M3 7l8 5a2 2 0 0 0 2 0l8-5',
+  lock: 'M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z M8 10V7a4 4 0 0 1 8 0v3',
   eye: 'M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   eyeOff: 'm3 3 18 18 M10 6a11 11 0 0 1 2-.2c6.5 0 10 6.2 10 6.2a16 16 0 0 1-3.1 3.6 M6.5 7.5A16 16 0 0 0 2 12s3.5 6.5 10 6.5a10.5 10.5 0 0 0 4-.8',
   check: 'm5 12 4 4L19 6',
+  brand: 'M20 13 13 20a2 2 0 0 1-3 0l-7-7A5.5 5.5 0 0 1 11 5l1 1 1-1a5.5 5.5 0 0 1 8 8l-2 2 M12 6 9 9a1.8 1.8 0 0 0 2.5 2.5l1.3-1.3a2 2 0 0 1 2.8 0l3 3a1.7 1.7 0 0 1-2.4 2.4 1.7 1.7 0 0 1-2.4 2.4',
+  heart: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z',
+  shield: 'M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z m-3-11 2 2 4-4',
+  arrow: 'M4 12h16m-8-8 8 8-8 8',
+  mailCheck: 'M12 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v7 M2 7l9 6a2 2 0 0 0 2 0l9-6 m-6 12 2 2 4-4',
+  key: 'M21 8a6 6 0 0 1-7.2 5.9L11 17H8v3H5v2H2v-4L9.2 11A6 6 0 1 1 21 8Z M16 7h.01',
+  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z M12 6v6l4 2',
+
 };
 
-function Icon({ name, color = '#504762', size = 20 }: { name: IconName; color?: string; size?: number }) {
+function Icon({ name, color = '#4c4756', size = 20 }: { name: IconName; color?: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
       <Path d={iconPaths[name]} fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
@@ -37,10 +47,11 @@ function Icon({ name, color = '#504762', size = 20 }: { name: IconName; color?: 
   );
 }
 
-function Button({ label, onPress, secondary = false }: { label: string; onPress: () => void; secondary?: boolean }) {
+function Button({ label, onPress, secondary = false, icon }: { label: string; onPress: () => void; secondary?: boolean; icon?: IconName }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.button, secondary && styles.secondaryButton, pressed && styles.pressed]}>
       {!secondary && <LinearGradient colors={['#8237ff', '#621ce5', '#5321ce']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+      {icon && <Icon name={icon} color="#fff" size={16} />}
       <Text style={[styles.buttonLabel, secondary && styles.secondaryLabel]}>{label}</Text>
     </Pressable>
   );
@@ -59,7 +70,7 @@ function Field({ label, icon, error, showPassword, togglePassword, ...input }: F
           {...input}
           accessibilityLabel={label}
           accessibilityHint={error}
-          placeholderTextColor="#615773"
+          placeholderTextColor="#4c4756"
           secureTextEntry={togglePassword ? !showPassword : undefined}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
@@ -76,18 +87,81 @@ function Field({ label, icon, error, showPassword, togglePassword, ...input }: F
   );
 }
 
-function BrandMark() {
+function HeroIcon({ icon }: { icon: IconName }) {
   return (
-    <LinearGradient colors={['#f2e7ff', '#e3d4f7']} style={styles.markTile}>
-      <Image source={require('./assets/linksay-mark.png')} resizeMode="contain" style={styles.mark} />
+    <LinearGradient colors={['#f0e8fa', '#e3d3f7']} style={styles.markTile}>
+      <Icon name={icon} color="#5c2bd7" size={34} />
     </LinearGradient>
   );
 }
 
+const portraits = [
+  { name: 'Ali Khan', image: require('./assets/ali.jpg') },
+  { name: 'Hamna Khan', image: require('./assets/hamna.jpg') },
+];
+
+function CoupleCard() {
+  return (
+    <LinearGradient colors={['#f2e7fa', '#fff']} end={{ x: 1, y: 0.65 }} style={styles.couple}>
+      <View style={styles.coupleRow}>
+        {portraits.map(({ name, image }) => (
+          <View key={name} style={styles.person}>
+            <View>
+              <Image source={image} style={styles.avatar} />
+              <View style={styles.avatarCheck}><Icon name="check" color="#fff" size={11} /></View>
+            </View>
+            <Text style={styles.personName}>{name}</Text>
+          </View>
+        ))}
+        <View style={styles.heart}><Icon name="heart" color="#5c2bd7" size={23} /></View>
+      </View>
+      <View style={styles.badge}>
+        <Icon name="shield" color="#146341" size={14} />
+        <Text style={styles.badgeText}>Verified couple</Text>
+      </View>
+      <Text style={styles.coupleDetail}>Together since January 2025</Text>
+    </LinearGradient>
+  );
+}
+
+function CodeField({ code, onChange, onSubmit, error }: {
+  code: string; onChange: (value: string) => void; onSubmit: () => void; error?: string;
+}) {
+  const input = useRef<TextInput>(null);
+  const [focused, setFocused] = useState(false);
+  return (
+    <View>
+      <View style={styles.codeRow}>
+        {Array.from({ length: 6 }, (_, index) => (
+          <Pressable key={index} accessible={false} onPress={() => input.current?.focus()}
+            style={[styles.codeCell, focused && index === Math.min(code.length, 5) && styles.focused, error && styles.invalid]}>
+            <Text style={styles.codeDigit}>{code[index] ?? '–'}</Text>
+          </Pressable>
+        ))}
+        <TextInput ref={input} accessibilityLabel="Verification code" keyboardType="number-pad"
+          autoComplete="one-time-code" maxLength={6} value={code} onChangeText={onChange}
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+          onSubmitEditing={onSubmit} caretHidden style={styles.codeInput} />
+      </View>
+      {!!error && <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
+    </View>
+  );
+}
+
+const previousScreen: Record<Screen, Screen> = {
+  welcome: 'welcome',
+  'sign-up': 'welcome',
+  'sign-in': 'welcome',
+  'verify-email': 'sign-up',
+  'reset-password': 'sign-in',
+  'reset-link-sent': 'reset-password',
+  'new-password': 'reset-link-sent',
+};
+
 function initialScreen(): Screen {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     const key = window.location.hash.slice(1);
-    if (key === 'sign-up' || key === 'sign-in' || key === 'reset-password' || key === 'verify-email') return key;
+    if (Object.prototype.hasOwnProperty.call(routes, key)) return key as Screen;
   }
   return 'welcome';
 }
@@ -101,6 +175,11 @@ function Auth() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [resendAt, setResendAt] = useState(() => Date.now() + 42000);
+  const [remaining, setRemaining] = useState(42);
+  const [resetRequested, setResetRequested] = useState(false);
   const [code, setCode] = useState('');
   const [accepted, setAccepted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -112,6 +191,8 @@ function Auth() {
     Keyboard.dismiss();
     setScreen(next);
     setPassword('');
+    setConfirmation('');
+    setShowConfirmation(false);
     setCode('');
     setShowPassword(false);
     setErrors({});
@@ -136,11 +217,19 @@ function Auth() {
   useEffect(() => {
     if (Platform.OS !== 'android' || screen === 'welcome') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      switchScreen(screen === 'reset-password' ? 'sign-in' : screen === 'verify-email' ? 'sign-up' : 'welcome');
+      switchScreen(previousScreen[screen]);
       return true;
     });
     return () => subscription.remove();
   }, [screen]);
+
+  useEffect(() => {
+    if (screen !== 'verify-email') return;
+    const tick = () => setRemaining(Math.max(0, Math.ceil((resendAt - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [resendAt, screen]);
 
   function update(key: FieldName, change: (value: string) => void) {
     return (value: string) => {
@@ -156,10 +245,21 @@ function Auth() {
 
     if (screen === 'verify-email') {
       if (code !== previewCode) {
-        setErrors({ code: 'Enter the six-digit preview code shown above.' });
+        setErrors({ code: 'Use 123456 to verify in this preview.' });
       } else {
         go('sign-in');
         setMessage('Preview verification complete. You can try the sign-in form.');
+      }
+      return;
+    }
+
+    if (screen === 'new-password') {
+      if (password.length < 8) nextErrors.password = 'Use at least 8 characters.';
+      if (!confirmation || confirmation !== password) nextErrors.confirmation = 'Enter the same password again.';
+      setErrors(nextErrors);
+      if (Object.keys(nextErrors).length === 0) {
+        go('sign-in');
+        setMessage('Password reset preview complete.');
       }
       return;
     }
@@ -179,10 +279,12 @@ function Auth() {
 
     switch (screen) {
       case 'sign-up':
+        setResendAt(Date.now() + 42000);
         go('verify-email');
         break;
       case 'reset-password':
-        setMessage('Reset form validated. Email delivery will be available when authentication is connected.');
+        setResetRequested(true);
+        go('reset-link-sent');
         break;
       case 'sign-in':
         setPassword('');
@@ -197,41 +299,51 @@ function Auth() {
   const isReset = screen === 'reset-password';
   const isVerification = screen === 'verify-email';
   const isWelcome = screen === 'welcome';
-  const progress = isWelcome ? 0 : isSignup ? 1 : isVerification ? 2 : null;
-  const back = () => go(isReset ? 'sign-in' : isVerification ? 'sign-up' : 'welcome');
+  const isResetSent = screen === 'reset-link-sent';
+  const isNewPassword = screen === 'new-password';
+  const maskedEmail = validEmail(email) ? email.trim().replace(/^(.).*@/, '$1•••@') : 'a•••@example.com';
+  const heroIcon = isWelcome || isSignin ? 'brand' : isReset || isNewPassword ? 'key' : 'mailCheck';
+  const title = {
+    welcome: 'Welcome to\nLinksay',
+    'sign-up': 'Create your account',
+    'sign-in': 'Welcome back',
+    'verify-email': 'Check your inbox',
+    'reset-password': 'Reset your password',
+    'reset-link-sent': 'Reset link sent',
+    'new-password': 'Create a new password',
+  }[screen];
+  const subtitle = {
+    welcome: 'A space to chat, share, and stay close.',
+    'sign-up': 'Choose a username your contacts can find.',
+    'sign-in': 'Sign in to return to your conversations.',
+    'verify-email': `Enter the six-digit code sent to\n${maskedEmail}.`,
+    'reset-password': 'We’ll send you a link to choose a new password.',
+    'reset-link-sent': 'If the address matches an account, a reset link will arrive shortly.',
+    'new-password': 'Use this password the next time you sign in.',
+  }[screen];
+  const back = () => go(previousScreen[screen]);
 
   return (
     <View style={styles.centerShell}>
       <KeyboardAvoidingView style={styles.shell} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <StatusBar barStyle="light-content" backgroundColor="#4530a8" />
-        <LinearGradient colors={['#3a309b', '#5a30d5', '#9649fc']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-        <SafeAreaView edges={['top']} style={styles.safe}>
+        <LinearGradient colors={['#3b3299', '#5630ce', '#9045f7']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.headerGradient} />
+        <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
           <View style={styles.header}>
-            {!isWelcome && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={styles.back}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={isWelcome} onPress={back} style={styles.back}>
                 <Icon name="back" color="#fff" size={26} />
-              </Pressable>
-            )}
+            </Pressable>
             <Text accessibilityRole="header" style={styles.headerTitle}>{routes[screen]}</Text>
           </View>
-          <LinearGradient colors={['#f0e7fc', '#f8f5fc', '#f9f7fc']} locations={[0, 0.45, 1]} start={{x:0,y:0}} end={{x:1,y:1}} style={styles.panel}>
+          <LinearGradient colors={['#f1ebfa', '#f8f5fb', '#f8f6fb']} locations={[0, 0.45, 1]} start={{x:0,y:0}} end={{x:1,y:1}} style={styles.panel}>
             <ScrollView key={screen} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
               <View style={styles.hero}>
-                {(isWelcome || isSignin) && <BrandMark />}
-                <Text accessibilityRole="header" style={styles.title}>
-                  {isWelcome ? 'Welcome to Linksay' : isSignup ? 'Create your account' : isSignin ? 'Welcome back' : isReset ? 'Reset your password' : 'Check your inbox'}
-                </Text>
-                <Text style={styles.subtitle}>
-                  {isWelcome ? 'A space to chat, share, and stay close.' : isSignup ? 'Choose a username your contacts can find.' : isSignin ? 'Sign in to return to your conversations.' : isReset ? 'Enter the email address for your account.' : 'Email delivery is simulated. Use 123456 to preview verification.'}
-                </Text>
+                {!isSignup && <HeroIcon icon={heroIcon} />}
+                <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+                <Text style={[styles.subtitle, isReset && styles.resetSubtitle]}>{subtitle}</Text>
               </View>
 
-              {isWelcome && (
-                <View style={styles.couple}>
-                  <Image accessibilityLabel="Sample portraits of Ali and Hamna" accessible source={require('./assets/linksay-couple.png')} resizeMode="contain" style={styles.portraits} />
-                  <View style={styles.portraitNames}><Text style={styles.label}>Ali Khan</Text><Text style={styles.label}>Hamna Khan</Text></View>
-                </View>
-              )}
+              {isWelcome && <CoupleCard />}
 
               {isSignup && (
                 <>
@@ -240,13 +352,34 @@ function Auth() {
                 </>
               )}
               {(isSignup || isSignin || isReset) && (
-                <Field label="Email" icon="mail" placeholder="ali@example.com" value={email} onChangeText={update('email', setEmail)} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} error={errors.email} />
+                <Field label={isReset ? "Account email" : "Email"} icon="mail" placeholder="ali@example.com" value={email} onChangeText={update('email', setEmail)} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} error={errors.email} />
               )}
               {(isSignup || isSignin) && (
                 <Field label="Password" icon="lock" placeholder={isSignup ? 'Enter a password' : 'Enter your password'} value={password} onChangeText={update('password', setPassword)} autoComplete={isSignup ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} showPassword={showPassword} togglePassword={() => setShowPassword(!showPassword)} maxLength={128} onSubmitEditing={submit} error={errors.password} />
               )}
               {isVerification && (
-                <Field label="Verification code" placeholder="000000" value={code} onChangeText={update('code', (value) => setCode(value.replace(/\D/g, '')))} keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} onSubmitEditing={submit} error={errors.code} />
+                <>
+                  <CodeField code={code} onChange={update('code', (value) => setCode(value.replace(/\D/g, '')))} onSubmit={submit} error={errors.code} />
+                  <Pressable disabled={remaining > 0} accessibilityRole="button" style={styles.notice}
+                    onPress={() => { setResendAt(Date.now() + 42000); setMessage('Use 123456 to verify in this preview.'); }}>
+                    <Icon name="clock" color="#5c2bd7" size={20} />
+                    <View style={styles.termsText}>
+                      <Text style={styles.link}>{remaining ? `Resend available in 00:${String(remaining).padStart(2, '0')}` : 'Resend code'}</Text>
+                      <Text style={styles.termsDetail}>You can change your email if the address is incorrect.</Text>
+                    </View>
+                  </Pressable>
+                </>
+              )}
+              {isNewPassword && (
+                <>
+                  <Field label="New password" icon="lock" placeholder="Enter a new password" value={password} onChangeText={update('password', setPassword)} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} showPassword={showPassword} togglePassword={() => setShowPassword(!showPassword)} maxLength={128} error={errors.password} />
+                  <Field label="Confirm password" icon="lock" placeholder="Enter it again" value={confirmation} onChangeText={update('confirmation', setConfirmation)} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} showPassword={showConfirmation} togglePassword={() => setShowConfirmation(!showConfirmation)} maxLength={128} onSubmitEditing={submit} error={errors.confirmation} />
+                </>
+              )}
+              {isResetSent && resetRequested && (
+                <Pressable accessibilityRole="button" onPress={() => go('new-password')} style={styles.textAction}>
+                  <Text style={styles.link}>Open demo reset link</Text>
+                </Pressable>
               )}
               {isSignin && (
                 <Pressable accessibilityRole="button" onPress={() => go('reset-password')} style={styles.textAction}>
@@ -255,19 +388,18 @@ function Auth() {
               )}
               {isSignup && (
                 <View style={[styles.terms, errors.terms && styles.invalid]}>
-                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: accepted }} accessibilityLabel="Accept Terms and Privacy Policy for this preview" style={styles.checkboxTarget} onPress={() => {
-                    setAccepted(!accepted);
-                    setErrors((previous) => ({ ...previous, terms: undefined }));
-                  }}>
-                    <View style={[styles.checkbox, accepted && styles.checkboxChecked]}>{accepted && <Icon name="check" color="#fff" size={15} />}</View>
-                    <View style={styles.termsText}>
+                  <View style={styles.termsRow}>
+                    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: accepted }} accessibilityLabel="Accept Terms and Privacy Policy for this preview" style={styles.checkboxTarget} onPress={() => {
+                      setAccepted(!accepted);
+                      setErrors((previous) => ({ ...previous, terms: undefined }));
+                    }}>
+                      <View style={[styles.checkbox, accepted && styles.checkboxChecked]}>{accepted && <Icon name="check" color="#fff" size={15} />}</View>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" accessibilityState={{ expanded: policyOpen }} style={styles.termsText} onPress={() => setPolicyOpen(!policyOpen)}>
                       <Text style={styles.link}>Terms and Privacy Policy</Text>
                       <Text style={styles.termsDetail}>Review both before creating an account.</Text>
-                    </View>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" style={styles.textAction} onPress={() => setPolicyOpen(!policyOpen)}>
-                    <Text style={styles.policyLink}>{policyOpen ? 'Hide preview details' : 'Review preview details'}</Text>
-                  </Pressable>
+                    </Pressable>
+                  </View>
                   {policyOpen && <Text style={styles.termsDetail}>This preview does not create an account or send the form data. Linksay’s Terms and Privacy Policy will be linked when account registration is available.</Text>}
                   {errors.terms && <Text accessibilityLiveRegion="polite" style={styles.error}>{errors.terms}</Text>}
                 </View>
@@ -277,12 +409,17 @@ function Auth() {
               <View style={styles.actions}>
                 {isWelcome ? (
                   <>
-                    <Button label="Get started" onPress={() => go('sign-up')} />
+                    <Button icon="arrow" label="Get started" onPress={() => go('sign-up')} />
                     <Button label="Sign in" onPress={() => go('sign-in')} secondary />
                   </>
                 ) : (
                   <>
-                    <Button label={isReset ? 'Send reset link' : routes[screen]} onPress={submit} />
+                    <Button label={isReset ? 'Send reset link' : isResetSent ? 'Back to sign in' : isNewPassword ? 'Save new password' : routes[screen]} onPress={isResetSent ? () => go('sign-in') : submit} />
+                    {isResetSent && <Button label="Send again" onPress={() => {
+                      if (!validEmail(email)) return go('reset-password');
+                      setResetRequested(true);
+                      setMessage('Use the demo reset link to continue.');
+                    }} secondary />}
                     {isSignin && <Button label="Create an account" onPress={() => go('sign-up')} secondary />}
                     {isReset && <Button label="Back to sign in" onPress={() => go('sign-in')} secondary />}
                     {isVerification && <Button label="Change email address" onPress={() => go('sign-up')} secondary />}
@@ -291,13 +428,6 @@ function Auth() {
               </View>
             </ScrollView>
           </LinearGradient>
-        </SafeAreaView>
-        <SafeAreaView edges={['bottom']} style={styles.footer}>
-          {progress === null ? <Text style={styles.footerText}>Linksay</Text> : (
-            <View accessible accessibilityLabel={'Step ' + (progress + 1) + ' of 3'} style={styles.dots}>
-              {[0, 1, 2].map((step) => <View key={step} style={[styles.dot, step === progress && styles.activeDot]} />)}
-            </View>
-          )}
         </SafeAreaView>
       </KeyboardAvoidingView>
     </View>
@@ -310,48 +440,56 @@ export default function App() {
 
 const styles = StyleSheet.create({
   centerShell: { flex: 1, alignItems: 'center', backgroundColor: '#ede7f8' },
-  shell: { flex: 1, width: '100%', maxWidth: 480, overflow: 'hidden', backgroundColor: '#6531df' },
-  safe: { flex: 1, minHeight: 0, paddingTop: Platform.OS === 'web' ? 25 : 0 },
-  header: { minHeight: 62, justifyContent: 'center', paddingHorizontal: 52, alignItems: 'center' },
+  shell: { flex: 1, width: '100%', maxWidth: 480, overflow: 'hidden', backgroundColor: '#5630ce' },
+  safe: { flex: 1, minHeight: 0, backgroundColor: 'transparent' },
+  headerGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 110 },
+  header: { minHeight: 60, justifyContent: 'center', paddingHorizontal: 50, alignItems: 'center' },
   back: { position: 'absolute', left: 9, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  headerTitle: { color: '#fff', fontSize: 20, fontWeight: '700', textAlign: 'center' },
-  panel: { flex: 1, minHeight: 0, borderTopLeftRadius: 25, borderTopRightRadius: 25, overflow: 'hidden' },
-  scroll: { flexGrow: 1, gap: 11, paddingHorizontal: 13, paddingTop: 21, paddingBottom: 12 },
-  hero: { alignItems: 'center', gap: 9, marginBottom: 2 },
-  markTile: { width: 68, height: 68, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  mark: { width: 52, height: 52 },
-  title: { fontSize: 27, letterSpacing: -0.7, fontWeight: '800', color: '#171334', textAlign: 'center' },
-  subtitle: { color: '#4f4664', fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  couple: { borderWidth: 1, borderColor: '#ebdff2', borderRadius: 16, padding: 12, backgroundColor: '#f8eef9', marginTop: 6 },
-  portraits: { width: '100%', height: 145 },
-  portraitNames: { flexDirection: 'row', justifyContent: 'space-around' },
-  fieldGroup: { gap: 4 },
-  label: { color: '#171334', fontSize: 13, fontWeight: '700' },
-  field: { minHeight: 46, borderRadius: 16, borderWidth: 1, borderColor: '#ddd0eb', backgroundColor: '#f0eafa', paddingLeft: 11, paddingRight: 5, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  focused: { borderColor: '#6f36df' },
+  headerTitle: { color: '#fff', fontSize: 21, fontWeight: '700', textAlign: 'center' },
+  panel: { flex: 1, minHeight: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  scroll: { flexGrow: 1, gap: 10, paddingHorizontal: 12, paddingTop: 25, paddingBottom: 10 },
+  hero: { alignItems: 'center', gap: 10, marginBottom: 5 },
+  markTile: { width: 68, height: 68, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 27, lineHeight: 28, letterSpacing: -0.8, fontWeight: '800', color: '#17142b', textAlign: 'center' },
+  subtitle: { color: '#4e4958', fontSize: 15, lineHeight: 19, textAlign: 'center', maxWidth: 335, marginTop: 3 },
+  resetSubtitle: { maxWidth: 272 },
+  couple: { borderWidth: 1, borderColor: '#e3dfe8', borderRadius: 16, alignItems: 'center', paddingHorizontal: 12, paddingVertical: 16, gap: 6 },
+  coupleRow: { width: '100%', maxWidth: 318, flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'flex-start', marginBottom: 3 },
+  person: { flex: 1, alignItems: 'center', gap: 5 },
+  personName: { color: '#17142b', fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  avatar: { width: 73, height: 73, borderRadius: 37, borderWidth: 1.5, borderColor: '#fff' },
+  avatarCheck: { position: 'absolute', right: 0, bottom: 0, width: 19, height: 19, backgroundColor: '#12a664', borderWidth: 2, borderColor: '#fff', borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  heart: { position: 'absolute', top: 28, left: '50%', marginLeft: -21, width: 42, height: 42, borderRadius: 21, backgroundColor: '#eee6fb', alignItems: 'center', justifyContent: 'center' },
+  badge: { backgroundColor: '#c7f2d9', borderRadius: 20, paddingHorizontal: 9, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  badgeText: { color: '#146341', fontSize: 12, fontWeight: '700' },
+  coupleDetail: { color: '#4e4958', fontSize: 13, textAlign: 'center' },
+  fieldGroup: { gap: 5 },
+  label: { color: '#17142b', fontSize: 13, fontWeight: '700' },
+  field: { minHeight: 44, borderRadius: 16, borderWidth: 1, borderColor: '#dcd5e4', backgroundColor: '#f1ebfa', paddingLeft: 11, paddingRight: 3, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  focused: { borderColor: '#6835df' },
   invalid: { borderColor: '#b6385d' },
-  input: { flex: 1, minWidth: 0, minHeight: 44, fontSize: 15, paddingVertical: 9, color: '#171334' },
-  iconButton: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  terms: { borderRadius: 14, borderWidth: 1, borderColor: 'transparent', backgroundColor: '#e9def8', padding: 9 },
-  checkboxTarget: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, minHeight: 44 },
+  input: { flex: 1, minWidth: 0, minHeight: 42, fontSize: 14, paddingVertical: 8, color: '#17142b' },
+  iconButton: { width: 34, minHeight: 42, justifyContent: 'center', alignItems: 'center' },
+  terms: { borderRadius: 15, borderWidth: 1, borderColor: 'transparent', backgroundColor: '#e8dff6', padding: 10 },
+  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  checkboxTarget: { minWidth: 19, minHeight: 35, alignItems: 'center', paddingTop: 2 },
   termsText: { flex: 1 },
-  checkbox: { width: 19, height: 19, borderWidth: 2, borderColor: '#602bd7', borderRadius: 4, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  checkbox: { width: 17, height: 17, borderWidth: 2, borderColor: '#602bd7', borderRadius: 3, alignItems: 'center', justifyContent: 'center' },
   checkboxChecked: { backgroundColor: '#602bd7' },
-  link: { color: '#5726d5', fontSize: 14, fontWeight: '700' },
-  policyLink: { color: '#5726d5', fontSize: 12, textDecorationLine: 'underline' },
-  termsDetail: { color: '#54319a', fontSize: 12, lineHeight: 17, marginTop: 3 },
-  textAction: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 32 },
-  error: { color: '#a21d47', fontSize: 12, lineHeight: 16 },
+  link: { color: '#5c2bd7', fontSize: 14, fontWeight: '700' },
+  termsDetail: { color: '#5c2bd7', fontSize: 13, lineHeight: 17, marginTop: 3 },
+  textAction: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 26 },
+  codeRow: { position: 'relative', flexDirection: 'row', gap: 6 },
+  codeCell: { flex: 1, minWidth: 0, height: 44, borderWidth: 1, borderColor: '#ded9e4', borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  codeDigit: { color: '#4e4958', fontSize: 17, fontWeight: '700' },
+  codeInput: { ...StyleSheet.absoluteFillObject, opacity: 0 },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 15, backgroundColor: '#e8dff6', padding: 10 },
+  error: { color: '#a21d47', fontSize: 12, lineHeight: 16, marginTop: 3 },
   feedback: { padding: 10, borderRadius: 12, backgroundColor: '#eae0f9', color: '#412275', fontSize: 13, lineHeight: 18 },
-  actions: { gap: 8, marginTop: 'auto', paddingTop: 10 },
-  button: { minHeight: 46, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  secondaryButton: { backgroundColor: '#f0eafa', borderWidth: 1, borderColor: '#8a63d0' },
-  buttonLabel: { color: '#fff', fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  secondaryLabel: { color: '#5726d5' },
+  actions: { gap: 7, marginTop: 'auto', paddingTop: 10 },
+  button: { minHeight: 43, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, overflow: 'hidden', flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  secondaryButton: { backgroundColor: '#f1ebfa', borderWidth: 1, borderColor: '#8d73bf' },
+  buttonLabel: { color: '#fff', fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  secondaryLabel: { color: '#5c2bd7' },
   pressed: { opacity: 0.82 },
-  footer: { backgroundColor: '#f9f7fc', borderTopLeftRadius: 20, borderTopRightRadius: 20, minHeight: 62, paddingVertical: 15, alignItems: 'center', justifyContent: 'center' },
-  footerText: { color: '#534969', fontSize: 13 },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 7, height: 7, borderRadius: 10, backgroundColor: '#dcd1ec' },
-  activeDot: { width: 19, backgroundColor: '#602bd7' },
 });

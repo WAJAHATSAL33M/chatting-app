@@ -1,6 +1,6 @@
 # Linksay
 
-Expo and TypeScript workspace for reviewing Linksay designs on the web and building the approved interface for Android and iOS. The current preview includes welcome, sign-up, sign-in, and the related email verification and password reset states. Validation runs locally. Use the on-screen sample code to exercise verification. The forms do not create accounts, send email, or authenticate users.
+Expo and TypeScript workspace for reviewing Linksay designs on the web and building the approved interface for Android and iOS. The current preview includes welcome, sign-up, sign-in, and the related email verification and password reset states. Validation runs locally. Use code `123456` to preview email verification. After requesting a reset, select **Open demo reset link** to preview choosing a new password. The forms do not create accounts, send email, or authenticate users.
 
 ## Run the preview
 
