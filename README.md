@@ -1,6 +1,6 @@
-# CoupleChat
+# Linksay
 
-Expo and TypeScript workspace for reviewing CoupleChat designs on the web and building the approved interface for Android and iOS. The current screen is a design index. Accounts, chat, identity verification, pairing, and payments are outside this foundation.
+Expo and TypeScript workspace for reviewing Linksay designs on the web and building the approved interface for Android and iOS. The current preview includes welcome, sign-up, sign-in, and the related email verification and password reset states. Validation runs locally. Use the on-screen sample code to exercise verification. The forms do not create accounts, send email, or authenticate users.
 
 ## Run the preview
 
@@ -13,7 +13,7 @@ npm run typecheck
 npm run build
 ```
 
-The last command produces the static preview in `dist/`. In Vercel, import this GitHub repository using its root directory. The checked-in `vercel.json` defines the install, typecheck, and export commands. Push design changes to a feature branch or open a pull request to use Vercel Preview Deployments after the repository is connected. Use fictitious users and sample data in design previews.
+Open the main preview or visit `/#sign-up` or `/#sign-in` directly. The last command produces the static preview in `dist/`. In Vercel, import this GitHub repository using its root directory. The checked-in `vercel.json` defines the install, typecheck, and export commands. Push design changes to a feature branch or open a pull request to use Vercel Preview Deployments after the repository is connected. Use fictitious users and sample data in design previews.
 
 ## Android and iOS
 
