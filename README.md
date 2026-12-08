@@ -2,6 +2,10 @@
 
 Expo and TypeScript workspace for reviewing Linksay designs on the web and building the approved interface for Android and iOS. The current preview includes welcome, sign-up, sign-in, and the related email verification and password reset states. Validation runs locally. Use code `123456` to preview email verification. After requesting a reset, select **Open demo reset link** to preview choosing a new password. The forms do not create accounts, send email, or authenticate users.
 
+## Master development plan
+
+The [Linksay master plan](docs/MASTER_PLAN.md) tracks the approved mockups, full development requirements, risk assessment, release gates, and open decisions. Update it on `main` as the project evolves.
+
 ## Run the preview
 
 Use Node.js 24 and npm.
