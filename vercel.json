@@ -24,6 +24,10 @@
     {
       "source": "/partner",
       "destination": "/index.html"
+    },
+    {
+      "source": "/verification",
+      "destination": "/index.html"
     }
   ]
 }

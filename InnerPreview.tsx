@@ -27,7 +27,6 @@ const partner = { title: 'My Partner', text: 'You and Hamna are a verified coupl
 const invitation = { title: 'Partner Invitation', text: 'Ali Khan sent a partner invitation. This is a sample notification.' };
 const verification = { title: 'KYC Verification', text: 'Identity review complete. Your KYC verification is complete in this preview.' };
 const premium = { title: 'Premium', text: 'Explore more couple features. Subscriptions are represented by this preview.' };
-const profile = { title: 'Profile', text: 'Ali Khan • Verified User' };
 const settings = { title: 'Settings', text: 'Account, privacy, and notification settings will appear here.' };
 const support = { title: 'Help & Support', text: 'Help and support will be available here.' };
 
@@ -143,7 +142,7 @@ export function FooterItem({ title, icon, active, onPress }: {
   );
 }
 
-export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 'signup' | 'chats' | 'partner'>; navigate: NavigatePreview }) {
+export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 'signup' | 'chats' | 'partner' | 'verification'>; navigate: NavigatePreview }) {
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set(['invite', 'message']));
   const [detail, setDetail] = useState<Detail | null>(null);
   const isHome = page === 'home';
@@ -217,7 +216,7 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
                     <LinearGradient colors={buttonColors} style={StyleSheet.absoluteFill} />
                     <View style={styles.buttonContents}><Icon name="chat" color="#fff" size={16} /><Text style={styles.whiteLabel}>Chats</Text></View>
                   </Pressable>
-                  <Pressable accessibilityRole="button" style={styles.tab} onPress={() => setDetail(profile)}><Icon name="person" color={ink} size={15} /><Text style={styles.label}>Profile</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={styles.tab} onPress={() => navigate('verification', 'profile')}><Icon name="person" color={ink} size={15} /><Text style={styles.label}>Profile</Text></Pressable>
                   <Pressable accessibilityRole="button" style={styles.tab} onPress={() => setDetail(premium)}><Icon name="crown" color={ink} size={15} /><Text style={styles.label}>Premium</Text></Pressable>
                   <Pressable accessibilityRole="button" style={styles.tab} onPress={() => navigate('more')}><Icon name="more" color={ink} size={15} /><Text style={styles.label}>More</Text></Pressable>
                 </View>
@@ -276,7 +275,7 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
               <View style={styles.card}>
                 <MenuRow title={partner.title} icon="heart" onPress={() => navigate('partner', 'details')} />
                 <View style={styles.divider}><MenuRow title={invitation.title} icon="mail" onPress={() => navigate('partner', 'manage')} /></View>
-                <View style={styles.divider}><MenuRow title={verification.title} icon="shield" onPress={() => navigate('partner', 'verification')} /></View>
+                <View style={styles.divider}><MenuRow title={verification.title} icon="shield" onPress={() => navigate('verification')} /></View>
                 <View style={styles.divider}><MenuRow title="Notifications" icon="bell" onPress={() => navigate('notifications')} /></View>
                 <View style={styles.divider}><MenuRow title={settings.title} icon="gear" onPress={() => setDetail(settings)} /></View>
                 <View style={styles.divider}><MenuRow title={support.title} icon="support" onPress={() => setDetail(support)} /></View>

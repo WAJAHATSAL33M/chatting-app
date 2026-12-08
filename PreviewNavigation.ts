@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-export type PreviewPage = 'home' | 'signup' | 'notifications' | 'more' | 'chats' | 'partner';
+export type PreviewPage = 'home' | 'signup' | 'notifications' | 'more' | 'chats' | 'partner' | 'verification';
 
 export const previewPaths: Record<PreviewPage, string> = {
   home: '/',
@@ -9,6 +9,7 @@ export const previewPaths: Record<PreviewPage, string> = {
   more: '/more',
   chats: '/chats',
   partner: '/partner',
+  verification: '/verification',
 };
 
 export function readPreviewPage(): PreviewPage {
@@ -19,6 +20,7 @@ export function readPreviewPage(): PreviewPage {
     return 'signup';
   }
   if (path === previewPaths.notifications) return 'notifications';
+  if (path === previewPaths.verification) return 'verification';
   if (path === previewPaths.partner) return 'partner';
   if (path === previewPaths.chats) return 'chats';
   if (path === previewPaths.more) return 'more';
@@ -27,9 +29,11 @@ export function readPreviewPage(): PreviewPage {
 
 export type OpenChat = 'partner' | 'ayesha' | 'usman' | 'sara' | 'system' | 'contacts' | 'new';
 export type PartnerView = 'overview' | 'details' | 'manage' | 'invitations' | 'welcome' | 'find' | 'send' | 'sent' | 'received' | 'active' | 'declined' | 'expired' | 'verification' | 'safety';
+export type VerificationView = 'overview' | 'consent' | 'document' | 'document-review' | 'selfie' | 'face-match' | 'review' | 'pending' | 'approved' | 'retry' | 'manual-review' | 'appeal' | 'profile';
 export type NavigatePreview = {
+  (page: 'verification', view?: VerificationView): void;
   (page: 'partner', view?: PartnerView): void;
-  (page: Exclude<PreviewPage, 'partner'>, chat?: OpenChat): void;
+  (page: Exclude<PreviewPage, 'partner' | 'verification'>, chat?: OpenChat): void;
 };
 
 export function partnerEntryPath(view?: PartnerView) {

@@ -9,11 +9,12 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Icon } from './AuthIcon';
 import type { IconName } from './AuthIcon';
+import { VerificationPreview } from './VerificationPreview';
 import { PartnerPreview } from './PartnerPreview';
 import { ChatPreview } from './ChatPreview';
 import { InnerPreview } from './InnerPreview';
 import { chatEntryPath, partnerEntryPath, previewPaths, readPreviewPage } from './PreviewNavigation';
-import type { OpenChat, PartnerView, PreviewPage } from './PreviewNavigation';
+import type { OpenChat, PartnerView, PreviewPage, VerificationView } from './PreviewNavigation';
 
 type Screen = 'welcome' | 'sign-up' | 'sign-in' | 'reset-password' | 'verify-email' | 'reset-link-sent' | 'new-password';
 type FieldName = 'name' | 'username' | 'email' | 'password' | 'terms' | 'code' | 'confirmation';
@@ -432,13 +433,17 @@ export default function App() {
 
   const [partnerEntry, setPartnerEntry] = useState<PartnerView>();
 
-  function navigate(next: PreviewPage, entry?: OpenChat | PartnerView) {
+  const [verificationEntry, setVerificationEntry] = useState<VerificationView>();
+
+  function navigate(next: PreviewPage, entry?: OpenChat | PartnerView | VerificationView) {
     if (page === next) return;
     if (next === 'chats') setChatEntry(entry as OpenChat | undefined);
     if (next === 'partner') setPartnerEntry(entry as PartnerView | undefined);
+    if (next === 'verification') setVerificationEntry(entry as VerificationView | undefined);
     if (Platform.OS === 'web') {
       const path = next === 'chats' ? chatEntryPath(entry as OpenChat | undefined) :
-        next === 'partner' ? partnerEntryPath(entry as PartnerView | undefined) : previewPaths[next];
+        next === 'partner' ? partnerEntryPath(entry as PartnerView | undefined) :
+        next === 'verification' && entry ? previewPaths.verification + '?view=' + entry : previewPaths[next];
       window.history.pushState(null, '', path);
     }
     setPage(next);
@@ -447,7 +452,7 @@ export default function App() {
   if (!fontsLoaded && !fontError) return <View style={styles.centerShell} />;
   return (
     <SafeAreaProvider>
-      {page === 'signup' ? <Auth /> : page === 'chats' ? <ChatPreview entry={chatEntry} navigate={navigate} /> : page === 'partner' ? <PartnerPreview entry={partnerEntry} navigate={navigate} /> : <InnerPreview page={page} navigate={navigate} />}
+      {page === 'signup' ? <Auth /> : page === 'chats' ? <ChatPreview entry={chatEntry} navigate={navigate} /> : page === 'partner' ? <PartnerPreview entry={partnerEntry} navigate={navigate} /> : page === 'verification' ? <VerificationPreview entry={verificationEntry} navigate={navigate} /> : <InnerPreview page={page} navigate={navigate} />}
     </SafeAreaProvider>
   );
 }

@@ -229,7 +229,7 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
           {!!subheading && <Text style={styles.headerSubtitle}>{subheading}</Text>}
         </View>
         {view === 'details' ? <IconButton label="Partnership options" icon="more" color={white} onPress={() => setMenu(!menu)} /> :
-          view === 'manage' ? <IconButton label="Verification" icon="shield" color={white} onPress={() => go('verification')} /> :
+          view === 'manage' ? <IconButton label="Verification" icon="shield" color={white} onPress={() => navigate('verification')} /> :
           <View style={styles.headerSpacer} />}
       </View>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} key={view} keyboardShouldPersistTaps="handled">
@@ -244,7 +244,7 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
           <Card>
             <Menu title="My Partner" subtitle="View partnership details" icon="heart" onPress={() => go(demo.left ? 'welcome' : 'details')} />
             <Menu title="Invitations" subtitle="View sent and received invitations" icon="mail" divided onPress={() => go('invitations')} />
-            <Menu title="Verification" subtitle="View identity verification" icon="shield" divided onPress={() => go('verification')} />
+            <Menu title="Verification" subtitle="View identity verification" icon="shield" divided onPress={() => navigate('verification')} />
             <Menu title="Partnership safety" subtitle="Leave now or report an issue" icon="shield" divided onPress={() => go('safety')} />
           </Card>
         </>}
