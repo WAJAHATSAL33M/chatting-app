@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { readSeparation } from './SeparationState';
 import { Icon } from './AuthIcon';
 import type { IconName } from './AuthIcon';
 import { Avatar, FooterItem, GradientButton, IconButton, IconTile, portraits } from './InnerPreview';
@@ -193,7 +194,9 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
   const offline = route.offline || !online;
   const group = view === 'inbox' || view === 'contacts';
   const isThread = view === 'thread';
-  const archived = !!archives[contact] || route.archived;
+  const relationship = readSeparation();
+  const protectedThread = partner && (relationship.ended || relationship.blocked);
+  const archived = !!archives[contact] || route.archived || protectedThread;
 
   function go(next: Partial<Route>, replace = false) {
     const updated = { ...route, ...next };
@@ -268,6 +271,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
   }
 
   function send(message: Omit<Message, 'id' | 'time' | 'mine' | 'queued'>) {
+    if (archived) { go({ view: 'thread' }); return; }
     const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const item = { ...message, id: 'demo-' + ++sequence.current, time, mine: true, queued: offline };
     setMessages(previous => ({ ...previous, [contact]: [...previous[contact], item] }));
@@ -338,7 +342,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
       .some(text => text.toLowerCase().includes(match));
   };
   const readCount = (id: ContactId) => unread[id] ?? contacts[id].unread;
-  const filtered = ids.filter(id => !archives[id] && matches(id, true) && (filter !== 'Unread' || readCount(id)));
+  const filtered = ids.filter(id => !(id === 'partner' && (relationship.ended || relationship.blocked)) && !archives[id] && matches(id, true) && (filter !== 'Unread' || readCount(id)));
   const showSystem = filter === 'All' && ['linksay', 'your verification review is complete.'].some(value => value.includes(match));
   const empty = view === 'inbox' && filter !== 'Archived' && !filtered.length && !showSystem;
   const directory = ids.filter(id => matches(id, false));
@@ -353,7 +357,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
   function contactRow(id: ContactId, divided = false) {
     return <ChatRow key={id} id={id} title={contacts[id].name} subtitle={contacts[id].username} tag={view === 'contacts' && id === 'partner' ? 'Partner' : undefined} divided={divided} onPress={() => openThread(id)} />;
   }
-  const partnerRow = <View style={style.card}><ChatRow id={contact} title={person.name} subtitle={partner ? 'Verified partner' : person.username} tag={partner && !offline ? 'Partner' : undefined} large /></View>;
+  const partnerRow = <View style={style.card}><ChatRow id={contact} title={person.name} subtitle={protectedThread ? relationship.ended ? 'Archived conversation' : 'Blocked account' : partner ? 'Verified partner' : person.username} tag={partner && !offline && !protectedThread ? 'Partner' : undefined} large /></View>;
   const samplePhoto = person.photo;
   const visibleMessages = route.archived ? initialMessages[contact] : offline && partner ? [
     { id: 'offline-fixture', text: 'I’ll meet you there.', time: '', mine: true, queued: true },
@@ -481,10 +485,10 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
               <View style={style.card}>
                 <ChatRow title="Shared photos and voice messages" icon="gallery" onPress={() => go({ view: 'shared' })} />
                 <ChatRow title="Mute conversation" icon="muted" divided toggle={{ value: !!mute[contact], onChange: value => setMute(previous => ({ ...previous, [contact]: value })) }} />
-                <ChatRow title={archived ? 'Unarchive conversation' : 'Archive conversation'} icon="archive" divided onPress={() => {
+                {!protectedThread && <ChatRow title={archived ? 'Unarchive conversation' : 'Archive conversation'} icon="archive" divided onPress={() => {
                   setArchives(previous => ({ ...previous, [contact]: !archived }));
                   go({ ...base, filter: archived ? 'All' : 'Archived' });
-                }} />
+                }} />}
                 <ChatRow title="Report an issue" icon="flag" divided onPress={() => setReported(true)} />
               </View>
               {reported && <View style={[style.status, style.green]}><Icon name="check" color="#1d6948" size={20} /><Text accessibilityLiveRegion="polite" style={[style.body, style.greenText]}>Report noted in this preview.</Text></View>}

@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-export type PreviewPage = 'home' | 'signup' | 'notifications' | 'more' | 'chats' | 'partner' | 'verification';
+export type PreviewPage = 'home' | 'signup' | 'notifications' | 'more' | 'chats' | 'partner' | 'verification' | 'separation';
 
 export const previewPaths: Record<PreviewPage, string> = {
   home: '/',
@@ -10,6 +10,7 @@ export const previewPaths: Record<PreviewPage, string> = {
   chats: '/chats',
   partner: '/partner',
   verification: '/verification',
+  separation: '/separation',
 };
 
 export function readPreviewPage(): PreviewPage {
@@ -20,6 +21,7 @@ export function readPreviewPage(): PreviewPage {
     return 'signup';
   }
   if (path === previewPaths.notifications) return 'notifications';
+  if (path === previewPaths.separation) return 'separation';
   if (path === previewPaths.verification) return 'verification';
   if (path === previewPaths.partner) return 'partner';
   if (path === previewPaths.chats) return 'chats';
@@ -30,10 +32,12 @@ export function readPreviewPage(): PreviewPage {
 export type OpenChat = 'partner' | 'ayesha' | 'usman' | 'sara' | 'system' | 'contacts' | 'new';
 export type PartnerView = 'overview' | 'details' | 'manage' | 'invitations' | 'welcome' | 'find' | 'send' | 'sent' | 'received' | 'active' | 'declined' | 'expired' | 'verification' | 'safety';
 export type VerificationView = 'overview' | 'consent' | 'document' | 'document-review' | 'selfie' | 'face-match' | 'review' | 'pending' | 'approved' | 'retry' | 'manual-review' | 'appeal' | 'profile';
+export type SeparationView = 'confirm' | 'sent' | 'received' | 'approved' | 'declined' | 'pending' | 'decline-confirm' | 'cancel-confirm' | 'canceled' | 'expired' | 'safety' | 'exit' | 'complete';
 export type NavigatePreview = {
+  (page: 'separation', view?: SeparationView): void;
   (page: 'verification', view?: VerificationView): void;
   (page: 'partner', view?: PartnerView): void;
-  (page: Exclude<PreviewPage, 'partner' | 'verification'>, chat?: OpenChat): void;
+  (page: Exclude<PreviewPage, 'partner' | 'verification' | 'separation'>, chat?: OpenChat): void;
 };
 
 export function partnerEntryPath(view?: PartnerView) {

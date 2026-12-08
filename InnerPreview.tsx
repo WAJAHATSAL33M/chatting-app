@@ -3,6 +3,7 @@ import { BackHandler, Image, Modal, Platform, Pressable, ScrollView, StatusBar, 
 import type { ImageSourcePropType } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { readSeparation } from './SeparationState';
 import { Icon } from './AuthIcon';
 import type { IconName } from './AuthIcon';
 import type { NavigatePreview, OpenChat, PreviewPage } from './PreviewNavigation';
@@ -142,11 +143,12 @@ export function FooterItem({ title, icon, active, onPress }: {
   );
 }
 
-export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 'signup' | 'chats' | 'partner' | 'verification'>; navigate: NavigatePreview }) {
+export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 'signup' | 'chats' | 'partner' | 'verification' | 'separation'>; navigate: NavigatePreview }) {
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set(['invite', 'message']));
   const [detail, setDetail] = useState<Detail | null>(null);
   const isHome = page === 'home';
   const isNotifications = page === 'notifications';
+  const relationship = readSeparation();
   const toHome = () => navigate('home');
 
   useEffect(() => {
@@ -203,12 +205,12 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
               style={StyleSheet.absoluteFill} />
             {isHome && (
               <>
-                <PartnerCard onPress={() => navigate('partner', 'details')} />
+                {relationship.ended ? <Pressable accessibilityRole="button" style={styles.partnerNotice} onPress={() => navigate('partner')}><Icon name="heart" color={purple} size={20} /><Text style={styles.label}>Partnership ended · View status</Text></Pressable> : <PartnerCard onPress={() => navigate('partner', 'details')} />}
                 <View style={styles.partnerNotice}>
                   <Icon name="shield" color="#1d6948" size={19} />
                   <View style={styles.rowCopy}>
                     <Text style={styles.noticeTitle}>One verified partner at a time</Text>
-                    <Text style={styles.noticeCopy}>Your verified partnership applies within Linksay.</Text>
+                    <Text style={styles.noticeCopy}>{relationship.ended ? 'Your previous couple chat is in Archived.' : 'Your verified partnership applies within Linksay.'}</Text>
                   </View>
                 </View>
                 <View style={styles.tabs}>
@@ -221,7 +223,7 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
                   <Pressable accessibilityRole="button" style={styles.tab} onPress={() => navigate('more')}><Icon name="more" color={ink} size={15} /><Text style={styles.label}>More</Text></Pressable>
                 </View>
                 <View>
-                  {chats.map((chat, index) => (
+                  {chats.map((chat, index) => index === 0 && (relationship.ended || relationship.blocked) ? null : (
                     <Pressable key={chat.title} accessibilityRole="button" onPress={() => navigate('chats', chatEntries[index])}
                       style={({ pressed }) => [styles.chatRow, chat.pinned && styles.pinnedChat, pressed && styles.pressed]}>
                       <View style={styles.chatAvatar}>

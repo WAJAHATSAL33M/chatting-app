@@ -3,6 +3,7 @@ import { BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, ScrollVi
 import type { ReactNode } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { readSeparation, resetSeparation } from './SeparationState';
 import { Icon } from './AuthIcon';
 import type { IconName } from './AuthIcon';
 import { Avatar, FooterItem, IconButton, IconTile, portraits } from './InnerPreview';
@@ -164,7 +165,8 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
   const [message, setMessage] = useState('');
   const [menu, setMenu] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const [confirmLeave, setConfirmLeave] = useState(false);
+  const separation = readSeparation();
+  const ended = demo.left || separation.ended;
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -181,7 +183,6 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
   function go(next: PartnerView, nextTab: Tab = 'Sent') {
     setMenu(false);
     setFeedback('');
-    setConfirmLeave(false);
     if (next === 'find' && view !== 'send' && view !== 'manage') setQuery('@hamna786');
     setRoute({ view: next, tab: nextTab });
     if (Platform.OS === 'web') {
@@ -207,6 +208,7 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
   const find = () => go('find');
   const received = () => go(demo.incoming === 'active' ? 'active' : demo.incoming === 'declined' ? 'declined' : 'received');
   function resolve(accepted: boolean) {
+    if (accepted) resetSeparation();
     setDemo(value => ({ ...value, incoming: accepted ? 'active' : 'declined', left: accepted ? false : value.left }));
     go(accepted ? 'active' : 'declined');
   }
@@ -237,19 +239,25 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
         {menu && <Card>
           <Menu title="Partner invitation" icon="mail" onPress={() => go('manage')} />
           <Menu title="Open couple chat" icon="chat" divided onPress={chat} />
+          <Menu title="Received separation request" icon="bell" divided onPress={() => navigate('separation', 'received')} />
+          {(separation.status === 'expired' || separation.status === 'canceled' || separation.status === 'declined') &&
+            <Menu title="Separation result" icon="clock" divided onPress={() => {
+              const status = readSeparation().status;
+              if (status === 'expired' || status === 'canceled' || status === 'declined') navigate('separation', status);
+            }} />}
         </Card>}
         {view === 'overview' && <>
           <Hero title="Your partnership" subtitle="See your status and manage invitations." />
-          {demo.left ? <Banner title="You left this partnership" subtitle="You can review invitations or look for a new partner in this preview." icon="shield" /> : <Couple />}
+          {ended ? <Banner title="You left this partnership" subtitle="You can review invitations or look for a new partner in this preview." icon="shield" /> : <Couple />}
           <Card>
-            <Menu title="My Partner" subtitle="View partnership details" icon="heart" onPress={() => go(demo.left ? 'welcome' : 'details')} />
+            <Menu title="My Partner" subtitle="View partnership details" icon="heart" onPress={() => go(ended ? 'welcome' : 'details')} />
             <Menu title="Invitations" subtitle="View sent and received invitations" icon="mail" divided onPress={() => go('invitations')} />
             <Menu title="Verification" subtitle="View identity verification" icon="shield" divided onPress={() => navigate('verification')} />
-            <Menu title="Partnership safety" subtitle="Leave now or report an issue" icon="shield" divided onPress={() => go('safety')} />
+            <Menu title="Partnership safety" subtitle="Leave now or report an issue" icon="shield" divided onPress={() => navigate('separation', 'safety')} />
           </Card>
         </>}
         {view === 'details' && <>
-          {demo.left ? <Banner title="Partnership ended" subtitle="You left this partnership in the preview." icon="shield" /> : <>
+          {ended ? <Banner title="Partnership ended" subtitle="You left this partnership in the preview." icon="shield" /> : <>
             <Couple detailed />
             <Banner title="Relationship Status · Active" subtitle="You have one verified partner in Linksay." icon="shield" tone="green" />
           </>}
@@ -273,8 +281,8 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
           </View></Card>
           <Banner title="Important Notice" subtitle="You can add another partner after the current partnership ends." icon="alert" tone="pink" />
           <View style={styles.detailsActions}>
-            <Action label="Request Separation" icon="heartLink" onPress={() => go('safety')} disabled={demo.left} />
-            <Action label="Report Issue" icon="shield" variant="secondary" onPress={() => { go('safety'); setFeedback('You can report a partnership issue below.'); }} />
+            <Action label={separation.status === 'pending' ? 'View Separation Request' : 'Request Separation'} icon="heartLink" onPress={() => navigate('separation', separation.status === 'pending' ? 'pending' : 'confirm')} disabled={ended} />
+            <Action label="Report Issue" icon="shield" variant="secondary" onPress={() => navigate('separation', 'safety')} />
           </View>
         </>}
         {view === 'manage' && <>
@@ -385,15 +393,7 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
         </>}
         {view === 'safety' && <>
           <Hero icon="shield" title="Partnership safety" subtitle="Manage your connection and report a concern." />
-          <Banner title="You can leave independently" subtitle="Leaving this sample partnership ends its active state in the preview." icon="shield" />
-          <View style={styles.actions}>
-            {!demo.left && <Action label={confirmLeave ? 'Confirm leaving' : 'Leave partnership now'} onPress={() => {
-              if (!confirmLeave) { setConfirmLeave(true); return; }
-              setDemo(value => ({ ...value, left: true }));
-              go('overview');
-            }} />}
-            <Action label="Report an issue" variant="secondary" icon="flag" onPress={() => setFeedback('Report noted in this preview.')} />
-          </View>
+          <Action label="Open safety tools" onPress={() => navigate('separation', 'safety')} />
         </>}
         {!!feedback && <Text accessibilityLiveRegion="polite" style={styles.body}>{feedback}</Text>}
       </ScrollView>
