@@ -1,0 +1,11 @@
+name: Planning documents
+on:
+  push:
+  pull_request:
+jobs:
+  required-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for f in README.md docs/PRODUCT_REQUIREMENTS.md docs/SOURCE_AUDIT.md docs/ARCHITECTURE.md docs/IMPLEMENTATION_PLAN.md; do test -s "$f" || exit 1; done
