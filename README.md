@@ -17,7 +17,7 @@ npm run typecheck
 npm run build
 ```
 
-Open the main preview or visit `/#sign-up` or `/#sign-in` directly. The last command produces the static preview in `dist/`. The connected Vercel project deploys from `main`. The root `vercel.json` defines the install, typecheck, and export commands. Use fictitious users and sample data in design previews.
+Open `/` for Home and the inner app preview, `/notifications` for Notifications, or `/more` for More. Use `/signup` for the separate authentication preview, or go directly to `/signup#sign-up` or `/signup#sign-in`. The inner pages use sample data. The last command produces the static preview in `dist/`. The connected Vercel project deploys from `main`. The root `vercel.json` defines the install, typecheck, and export commands. Use fictitious users and sample data in design previews.
 
 ## Android and iOS
 

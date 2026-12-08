@@ -1,6 +1,20 @@
 import Svg, { Path } from 'react-native-svg';
 
 const glyphs = {
+  back: 'm15 5-7 7 7 7',
+  chevron: 'm9 6 6 6-6 6',
+  home: 'm2.8 10 9.2-7.4 9.2 7.4v10.4a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1Z M9.5 21.4v-8h5v8',
+  bell: 'M5 9a7 7 0 1 1 14 0v4.5l2 3.5H3l2-3.5Z M10 20a2 2 0 0 0 4 0',
+  gear: 'M10 2h4l.7 2.6 2 .9 2.5-1.1 2.8 2.8-1.1 2.5.9 2L24 12v4l-2.6.7-.9 2 1.1 2.5-2.8 2.8-2.5-1.1-2 .9-.3 2.2h-4l-.7-2.6-2-.9-2.5 1.1L2 20.8l1.1-2.5-.9-2L0 16v-4l2.6-.7.9-2-1.1-2.5L5.2 4l2.5 1.1 2-.9Z',
+  chat: 'M12 2.8a9 9 0 0 0-7.7 13.4l-1.5 5 5.4-1.3A9 9 0 1 0 12 2.8Z',
+  crown: 'm2 6 5 4 5-6 5 6 5-4-2.2 11H4.2Z M5 21h14',
+  more: 'M4 12h.2m7.7 0h.2m7.7 0h.2',
+  megaphone: 'M3 9h5l12-5v16L8 15H3Z M8 9v6l2 6H7l-2-6',
+  people: 'M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z M17 4a3.5 3.5 0 0 1 0 7 M17 15a5 5 0 0 1 5 5v1',
+  compose: 'M3 3h18v15H8l-5 4Z M8 10.5h8m-4-4v8',
+  support: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z M5.6 5.6l3.6 3.6m5.6 5.6 3.6 3.6M18.4 5.6l-3.6 3.6m-5.6 5.6-3.6 3.6',
+  star: 'm12 2 3.1 6.4 7.1 1-5.1 5 1.2 7-6.3-3.3-6.3 3.3 1.2-7-5.1-5 7.1-1Z',
+
   person: 'M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2 M15.5 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z',
   at: 'M16 8v5.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-4.4 7.7 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   mail: 'M4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-11A1.5 1.5 0 0 1 4.5 5Z M3 7l8 5.3a1.8 1.8 0 0 0 2 0L21 7',
@@ -19,14 +33,16 @@ const glyphs = {
 
 export type IconName = keyof typeof glyphs;
 
-export function Icon({ name, color = '#4c4756', size = 16 }: {
+export function Icon({ name, color = '#4c4756', size = 16, fill = 'none' }: {
   name: IconName;
   color?: string;
   size?: number;
+  fill?: string;
 }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
-      <Path d={glyphs[name]} fill="none" stroke={color} strokeWidth={name === 'brand' ? 2 : 1.7} strokeLinecap="round" strokeLinejoin="round" />
+    <Svg width={size} height={size} viewBox={name === 'gear' ? '-2 0 28 28' : '0 0 24 24'} accessible={false}>
+      <Path d={glyphs[name]} fill={fill} stroke={color} strokeWidth={name === 'brand' ? 2 : 1.7} strokeLinecap="round" strokeLinejoin="round" />
+      {name === 'gear' && <Path d="M15.3 14a3.3 3.3 0 1 1-6.6 0 3.3 3.3 0 0 1 6.6 0Z" fill="none" stroke={color} strokeWidth={1.7} />}
     </Svg>
   );
 }

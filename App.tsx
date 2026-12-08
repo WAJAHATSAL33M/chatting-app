@@ -9,6 +9,9 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Icon } from './AuthIcon';
 import type { IconName } from './AuthIcon';
+import { InnerPreview } from './InnerPreview';
+import { previewPaths, readPreviewPage } from './PreviewNavigation';
+import type { PreviewPage } from './PreviewNavigation';
 
 type Screen = 'welcome' | 'sign-up' | 'sign-in' | 'reset-password' | 'verify-email' | 'reset-link-sent' | 'new-password';
 type FieldName = 'name' | 'username' | 'email' | 'password' | 'terms' | 'code' | 'confirmation';
@@ -180,7 +183,7 @@ function Auth() {
   function go(next: Screen) {
     switchScreen(next);
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.history.pushState(null, '', next === 'welcome' ? window.location.pathname + window.location.search : '#' + next);
+      window.history.pushState(null, '', previewPaths.signup + window.location.search + (next === 'welcome' ? '' : '#' + next));
     }
   }
 
@@ -410,8 +413,31 @@ function Auth() {
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_600SemiBold, Inter_700Bold });
+  const [page, setPage] = useState(readPreviewPage);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const restore = () => setPage(readPreviewPage());
+    window.addEventListener('popstate', restore);
+    window.addEventListener('hashchange', restore);
+    return () => {
+      window.removeEventListener('popstate', restore);
+      window.removeEventListener('hashchange', restore);
+    };
+  }, []);
+
+  function navigate(next: PreviewPage) {
+    if (page === next) return;
+    if (Platform.OS === 'web') window.history.pushState(null, '', previewPaths[next]);
+    setPage(next);
+  }
+
   if (!fontsLoaded && !fontError) return <View style={styles.centerShell} />;
-  return <SafeAreaProvider><Auth /></SafeAreaProvider>;
+  return (
+    <SafeAreaProvider>
+      {page === 'signup' ? <Auth /> : <InnerPreview page={page} navigate={navigate} />}
+    </SafeAreaProvider>
+  );
 }
 
 const styles = StyleSheet.create({
