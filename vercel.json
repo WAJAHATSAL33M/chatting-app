@@ -16,6 +16,10 @@
     {
       "source": "/more",
       "destination": "/index.html"
+    },
+    {
+      "source": "/chats",
+      "destination": "/index.html"
     }
   ]
 }

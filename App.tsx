@@ -9,9 +9,10 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Icon } from './AuthIcon';
 import type { IconName } from './AuthIcon';
+import { ChatPreview } from './ChatPreview';
 import { InnerPreview } from './InnerPreview';
-import { previewPaths, readPreviewPage } from './PreviewNavigation';
-import type { PreviewPage } from './PreviewNavigation';
+import { chatEntryPath, previewPaths, readPreviewPage } from './PreviewNavigation';
+import type { OpenChat, PreviewPage } from './PreviewNavigation';
 
 type Screen = 'welcome' | 'sign-up' | 'sign-in' | 'reset-password' | 'verify-email' | 'reset-link-sent' | 'new-password';
 type FieldName = 'name' | 'username' | 'email' | 'password' | 'terms' | 'code' | 'confirmation';
@@ -426,16 +427,19 @@ export default function App() {
     };
   }, []);
 
-  function navigate(next: PreviewPage) {
+  const [chatEntry, setChatEntry] = useState<OpenChat>();
+
+  function navigate(next: PreviewPage, chat?: OpenChat) {
     if (page === next) return;
-    if (Platform.OS === 'web') window.history.pushState(null, '', previewPaths[next]);
+    if (next === 'chats') setChatEntry(chat);
+    if (Platform.OS === 'web') window.history.pushState(null, '', next === 'chats' ? chatEntryPath(chat) : previewPaths[next]);
     setPage(next);
   }
 
   if (!fontsLoaded && !fontError) return <View style={styles.centerShell} />;
   return (
     <SafeAreaProvider>
-      {page === 'signup' ? <Auth /> : <InnerPreview page={page} navigate={navigate} />}
+      {page === 'signup' ? <Auth /> : page === 'chats' ? <ChatPreview entry={chatEntry} navigate={navigate} /> : <InnerPreview page={page} navigate={navigate} />}
     </SafeAreaProvider>
   );
 }

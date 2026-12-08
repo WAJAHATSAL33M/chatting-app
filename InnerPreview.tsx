@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from './AuthIcon';
 import type { IconName } from './AuthIcon';
-import type { PreviewPage } from './PreviewNavigation';
+import type { NavigatePreview, OpenChat, PreviewPage } from './PreviewNavigation';
 
 const purple = '#5c2bd7';
 const ink = '#18152b';
@@ -14,7 +14,7 @@ const regular = 'Inter_400Regular';
 const semibold = 'Inter_600SemiBold';
 const bold = 'Inter_700Bold';
 const buttonColors = ['#8034fa', '#5720d3'] as const;
-const portraits = {
+export const portraits = {
   ali: require('./assets/ali.png'),
   hamna: require('./assets/hamna.png'),
   ayesha: require('./assets/ayesha.png'),
@@ -39,17 +39,19 @@ const chats = [
   { title: 'Sara Malik', text: 'Thanks!', date: 'Sun', photo: portraits.sara },
 ];
 
+const chatEntries: OpenChat[] = ['partner', 'system', 'ayesha', 'usman', 'sara'];
+
 const notices = [
   { id: 'invite', title: 'Partner invitation received', subtitle: 'Ali Khan • Just now', icon: 'heart', detail: invitation },
   { id: 'message', title: 'New message from Hamna', subtitle: 'Ali & Hamna • 5 min ago', icon: 'chat', detail: chats[0] },
   { id: 'identity', title: 'Identity review complete', subtitle: 'Verification • Yesterday', icon: 'shield', detail: verification },
 ] as const;
 
-function IconTile({ name }: { name: IconName }) {
+export function IconTile({ name }: { name: IconName }) {
   return <View style={styles.tile}><Icon name={name} color={purple} size={21} /></View>;
 }
 
-function Avatar({ source, size, status }: { source: ImageSourcePropType; size: number; status?: 'verified' | 'online' }) {
+export function Avatar({ source, size, status }: { source: ImageSourcePropType; size: number; status?: 'verified' | 'online' }) {
   return (
     <View style={{ width: size, height: size }}>
       <Image source={source} style={{ width: size, height: size, borderRadius: size / 2 }} />
@@ -62,7 +64,7 @@ function Avatar({ source, size, status }: { source: ImageSourcePropType; size: n
   );
 }
 
-function GradientButton({ label, icon, onPress, round = false }: {
+export function GradientButton({ label, icon, onPress, round = false }: {
   label: string; icon: IconName; onPress: () => void; round?: boolean;
 }) {
   return (
@@ -77,7 +79,7 @@ function GradientButton({ label, icon, onPress, round = false }: {
   );
 }
 
-function IconButton({ label, icon, onPress, color = ink, count }: {
+export function IconButton({ label, icon, onPress, color = ink, count }: {
   label: string; icon: IconName; onPress: () => void; color?: string; count?: number;
 }) {
   return (
@@ -130,7 +132,7 @@ function MenuRow({ title, icon, subtitle, onPress }: {
   );
 }
 
-function FooterItem({ title, icon, active, onPress }: {
+export function FooterItem({ title, icon, active, onPress }: {
   title: string; icon: IconName; active?: boolean; onPress: () => void;
 }) {
   return (
@@ -141,7 +143,7 @@ function FooterItem({ title, icon, active, onPress }: {
   );
 }
 
-export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 'signup'>; navigate: (page: PreviewPage) => void }) {
+export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 'signup' | 'chats'>; navigate: NavigatePreview }) {
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set(['invite', 'message']));
   const [detail, setDetail] = useState<Detail | null>(null);
   const isHome = page === 'home';
@@ -163,7 +165,9 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
       next.delete(notice.id);
       return next;
     });
-    setDetail(notice.detail);
+    if (notice.id === 'message') navigate('chats', 'partner');
+    else if (notice.id === 'identity') navigate('chats', 'system');
+    else setDetail(notice.detail);
   }
 
   const header = isHome ? (
@@ -209,17 +213,17 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
                   </View>
                 </View>
                 <View style={styles.tabs}>
-                  <View style={styles.selectedTab}>
+                  <Pressable accessibilityRole="button" style={styles.selectedTab} onPress={() => navigate('chats')}>
                     <LinearGradient colors={buttonColors} style={StyleSheet.absoluteFill} />
                     <View style={styles.buttonContents}><Icon name="chat" color="#fff" size={16} /><Text style={styles.whiteLabel}>Chats</Text></View>
-                  </View>
+                  </Pressable>
                   <Pressable accessibilityRole="button" style={styles.tab} onPress={() => setDetail(profile)}><Icon name="person" color={ink} size={15} /><Text style={styles.label}>Profile</Text></Pressable>
                   <Pressable accessibilityRole="button" style={styles.tab} onPress={() => setDetail(premium)}><Icon name="crown" color={ink} size={15} /><Text style={styles.label}>Premium</Text></Pressable>
                   <Pressable accessibilityRole="button" style={styles.tab} onPress={() => navigate('more')}><Icon name="more" color={ink} size={15} /><Text style={styles.label}>More</Text></Pressable>
                 </View>
                 <View>
-                  {chats.map(chat => (
-                    <Pressable key={chat.title} accessibilityRole="button" onPress={() => setDetail(chat)}
+                  {chats.map((chat, index) => (
+                    <Pressable key={chat.title} accessibilityRole="button" onPress={() => navigate('chats', chatEntries[index])}
                       style={({ pressed }) => [styles.chatRow, chat.pinned && styles.pinnedChat, pressed && styles.pressed]}>
                       <View style={styles.chatAvatar}>
                         {chat.photo ? <Avatar source={chat.photo} size={42} status={chat.online ? 'online' : undefined} /> : <IconTile name="megaphone" />}
@@ -282,15 +286,15 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
           <View style={styles.footer}>
             {isHome ? (
               <>
-                <FooterItem title="Chats" icon="chat" active onPress={toHome} />
-                <View style={styles.compose}><GradientButton label="New chat" icon="compose" round onPress={() => setDetail({ title: 'New chat', text: 'Ayesha Khan, Usman Ali, Sara Malik' })} /></View>
-                <FooterItem title="Contacts" icon="people" onPress={() => setDetail({ title: 'Contacts', text: 'Ayesha Khan, Usman Ali, Sara Malik' })} />
+                <FooterItem title="Chats" icon="chat" active onPress={() => navigate('chats')} />
+                <View style={styles.compose}><GradientButton label="New chat" icon="compose" round onPress={() => navigate('chats', 'new')} /></View>
+                <FooterItem title="Contacts" icon="people" onPress={() => navigate('chats', 'contacts')} />
               </>
             ) : (
               <>
                 <FooterItem title="Home" icon="home" active onPress={toHome} />
                 <FooterItem title="Partner" icon="heart" onPress={() => setDetail(partner)} />
-                <FooterItem title="Chats" icon="chat" onPress={toHome} />
+                <FooterItem title="Chats" icon="chat" onPress={() => navigate('chats')} />
                 <FooterItem title="Settings" icon="gear" onPress={() => setDetail(settings)} />
               </>
             )}
