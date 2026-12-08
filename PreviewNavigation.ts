@@ -35,11 +35,13 @@ export type OpenChat = 'partner' | 'ayesha' | 'usman' | 'sara' | 'system' | 'con
 export type PartnerView = 'overview' | 'details' | 'manage' | 'invitations' | 'welcome' | 'find' | 'send' | 'sent' | 'received' | 'active' | 'declined' | 'expired' | 'verification' | 'safety';
 export type VerificationView = 'overview' | 'consent' | 'document' | 'document-review' | 'selfie' | 'face-match' | 'review' | 'pending' | 'approved' | 'retry' | 'manual-review' | 'appeal' | 'profile';
 export type SeparationView = 'confirm' | 'sent' | 'received' | 'approved' | 'declined' | 'pending' | 'decline-confirm' | 'cancel-confirm' | 'canceled' | 'expired' | 'safety' | 'exit' | 'complete';
+export type SettingsView = 'settings' | 'premium' | 'plans' | 'manage' | 'profile' | 'edit-profile' | 'account' | 'email' | 'phone' | 'password' | 'privacy' | 'visibility' | 'verification-privacy' | 'notification-settings' | 'safety' | 'report' | 'report-sent' | 'block' | 'blocked' | 'delete' | 'delete-verify' | 'logout' | 'help' | 'contact';
 export type NavigatePreview = {
+  (page: 'settings', view?: SettingsView): void;
   (page: 'separation', view?: SeparationView): void;
   (page: 'verification', view?: VerificationView): void;
   (page: 'partner', view?: PartnerView): void;
-  (page: Exclude<PreviewPage, 'partner' | 'verification' | 'separation'>, chat?: OpenChat): void;
+  (page: Exclude<PreviewPage, 'partner' | 'verification' | 'separation' | 'settings'>, chat?: OpenChat): void;
 };
 
 export function partnerEntryPath(view?: PartnerView) {

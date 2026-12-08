@@ -216,7 +216,7 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
                     <LinearGradient colors={buttonColors} style={StyleSheet.absoluteFill} />
                     <View style={styles.buttonContents}><Icon name="chat" color="#fff" size={16} /><Text style={styles.whiteLabel}>Chats</Text></View>
                   </Pressable>
-                  <Pressable accessibilityRole="button" style={styles.tab} onPress={() => navigate('verification', 'profile')}><Icon name="person" color={ink} size={15} /><Text style={styles.label}>Profile</Text></Pressable>
+                  <Pressable accessibilityRole="button" style={styles.tab} onPress={() => navigate('settings', 'profile')}><Icon name="person" color={ink} size={15} /><Text style={styles.label}>Profile</Text></Pressable>
                   <Pressable accessibilityRole="button" style={styles.tab} onPress={() => navigate('more')}><Icon name="more" color={ink} size={15} /><Text style={styles.label}>More</Text></Pressable>
                 </View>
                 <View>

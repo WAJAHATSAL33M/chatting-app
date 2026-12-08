@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Image, Modal, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { SettingsAccount } from './SettingsAccount';
 import { Icon } from './AuthIcon';
 import type { IconName } from './AuthIcon';
 import { FooterItem, IconButton, IconTile } from './InnerPreview';
-import type { NavigatePreview } from './PreviewNavigation';
+import type { NavigatePreview, SettingsView } from './PreviewNavigation';
 
 const purple = '#5c2bd7';
 const ink = '#18152b';
@@ -13,8 +14,21 @@ const muted = '#514c5c';
 const surface = '#f8f6fb';
 const bold = 'Inter_700Bold';
 const regular = 'Inter_400Regular';
-const titles = { settings: 'Settings', premium: 'Premium', plans: 'Compare plans', manage: 'Manage plan' };
-type Screen = keyof typeof titles;
+const titles: Record<SettingsView, string> = {
+  settings: 'Settings', premium: 'Premium', plans: 'Compare plans', manage: 'Manage plan',
+  profile: 'Profile', 'edit-profile': 'Edit profile', account: 'Account', email: 'Email address',
+  phone: 'Phone number', password: 'Change password', privacy: 'Privacy', visibility: 'Profile visibility',
+  'verification-privacy': 'Verification privacy', 'notification-settings': 'Notifications', safety: 'Safety tools',
+  report: 'Report a user', 'report-sent': 'Report submitted', block: 'Block a user', blocked: 'Blocked accounts',
+  delete: 'Delete account', 'delete-verify': 'Confirm deletion', logout: 'Log out', help: 'Help and support', contact: 'Contact support',
+};
+const backTo: Partial<Record<SettingsView, SettingsView>> = {
+  premium: 'settings', plans: 'premium', manage: 'premium', 'edit-profile': 'profile',
+  email: 'account', phone: 'account', password: 'account', delete: 'account', 'delete-verify': 'delete',
+  visibility: 'privacy', 'verification-privacy': 'privacy', report: 'safety', 'report-sent': 'safety',
+  block: 'safety', blocked: 'safety', contact: 'help',
+};
+type Screen = SettingsView;
 type Plan = 'Monthly' | 'Annual';
 type Dialog = 'checkout' | 'restore' | 'billing' | 'store' | 'help';
 const plans = [
@@ -26,8 +40,8 @@ const dialogs: Record<Dialog, string> = {
   store: 'Subscription settings', help: 'Help & Support',
 };
 
-function getScreen(): Screen {
-  if (Platform.OS !== 'web') return 'settings';
+function getScreen(entry?: Screen): Screen {
+  if (Platform.OS !== 'web') return entry ?? 'settings';
   const key = new URLSearchParams(window.location.search).get('view') ?? '';
   return Object.prototype.hasOwnProperty.call(titles, key) ? key as Screen : 'settings';
 }
@@ -55,12 +69,15 @@ function Row({ label, detail, icon, divided, checked, onPress }: {
     <View style={layout}>{body}</View>;
 }
 
-export function SettingsPreview({ navigate }: { navigate: NavigatePreview }) {
-  const [screen, setScreen] = useState(getScreen);
+export function SettingsPreview({ navigate, entry }: { navigate: NavigatePreview; entry?: SettingsView }) {
+  const scroll = useRef<ScrollView>(null);
+  const [screen, setScreen] = useState(() => getScreen(entry));
   const [plan, setPlan] = useState<Plan>();
   const [dialog, setDialog] = useState<Dialog>();
   const [error, setError] = useState(false);
   const landing = screen === 'settings';
+  const profile = screen === 'profile';
+  const premium = screen === 'premium' || screen === 'plans' || screen === 'manage';
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -68,6 +85,8 @@ export function SettingsPreview({ navigate }: { navigate: NavigatePreview }) {
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
   }, []);
+
+  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [screen]);
 
   function go(next: Screen) {
     setDialog(undefined);
@@ -79,7 +98,7 @@ export function SettingsPreview({ navigate }: { navigate: NavigatePreview }) {
   function back() {
     if (dialog) setDialog(undefined);
     else if (landing) navigate('home');
-    else go(screen === 'premium' ? 'settings' : 'premium');
+    else go(backTo[screen] ?? 'settings');
   }
 
   useEffect(() => {
@@ -97,20 +116,15 @@ export function SettingsPreview({ navigate }: { navigate: NavigatePreview }) {
     dialog === 'store' ? 'Store subscription management is represented here as a preview.' : 'Help and support is represented here as a preview.';
 
   return <View style={styles.outer}><View style={styles.shell}>
-    <StatusBar barStyle={landing ? 'dark-content' : 'light-content'} />
-    <LinearGradient colors={landing ? ['#ece8fa', '#eeedf9'] : ['#393297', '#5c2ed5', '#9149f6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.headerFill} />
+    <StatusBar barStyle={profile ? 'dark-content' : 'light-content'} />
+    <LinearGradient colors={profile ? ['#ece8fa', '#eeedf9'] : ['#393297', '#5c2ed5', '#9149f6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.headerFill} />
     <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
-      <View style={styles.header}><IconButton label="Go back" icon="back" color={landing ? ink : '#fff'} onPress={back} />
-        <Text accessibilityRole="header" style={[styles.headerTitle, landing && styles.headerDark]}>{titles[screen]}</Text><View style={styles.spacer} /></View>
-      <ScrollView key={screen} style={styles.scroll} contentContainerStyle={styles.content}>
+      <View style={styles.header}><IconButton label="Go back" icon="back" color={profile ? ink : '#fff'} onPress={back} />
+        <Text accessibilityRole="header" style={[styles.headerTitle, profile && styles.headerDark]}>{titles[screen]}</Text><View style={styles.spacer} /></View>
+      <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.content}>
         {!landing && <LinearGradient colors={['#f2ecfa', surface, surface]} locations={[0, 0.43, 1]} style={StyleSheet.absoluteFill} />}
-        {landing ? <View style={styles.card}>
-          <Row label="Profile" icon="person" onPress={() => navigate('verification', 'profile')} />
-          <Row label="Notifications" icon="bell" divided onPress={() => navigate('notifications')} />
-          <Row label="KYC Verification" icon="shield" divided onPress={() => navigate('verification')} />
-          <Row label="Premium" detail="Plans and subscription settings" icon="crown" divided onPress={() => go('premium')} />
-          <Row label="Help & Support" icon="support" divided onPress={() => setDialog('help')} />
-        </View> : <View style={styles.hero}>
+        <SettingsAccount screen={screen} go={go} navigate={navigate} />
+        {premium && <View style={styles.hero}>
           <Image source={require('./assets/premium-crown.png')} style={styles.crown} />
           <Text accessibilityRole="header" style={styles.heroTitle}>{hero.title}</Text>
           <Text style={styles.heroBody}>{hero.body}</Text>
@@ -149,12 +163,12 @@ export function SettingsPreview({ navigate }: { navigate: NavigatePreview }) {
           <View style={styles.actions}><Button label="Open subscription settings" onPress={() => setDialog('store')} /></View>
         </>}
       </ScrollView>
-      <View style={styles.footerBacking}><View style={styles.footer}>
+      {!profile && screen !== 'verification-privacy' && <View style={styles.footerBacking}><View style={styles.footer}>
         <FooterItem title="Home" icon="home" onPress={() => navigate('home')} />
         <FooterItem title="Partner" icon="heart" onPress={() => navigate('partner')} />
         <FooterItem title="Chats" icon="chat" onPress={() => navigate('chats')} />
         <FooterItem title="Settings" icon="gear" active onPress={() => go('settings')} />
-      </View></View>
+      </View></View>}
     </SafeAreaView>
     <Modal transparent visible={!!dialog} animationType="fade" onRequestClose={() => setDialog(undefined)}>
       <View style={styles.backdrop}><View style={[styles.card, styles.modal]} accessibilityViewIsModal>
