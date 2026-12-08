@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-export type PreviewPage = 'home' | 'signup' | 'notifications' | 'more' | 'chats';
+export type PreviewPage = 'home' | 'signup' | 'notifications' | 'more' | 'chats' | 'partner';
 
 export const previewPaths: Record<PreviewPage, string> = {
   home: '/',
@@ -8,6 +8,7 @@ export const previewPaths: Record<PreviewPage, string> = {
   notifications: '/notifications',
   more: '/more',
   chats: '/chats',
+  partner: '/partner',
 };
 
 export function readPreviewPage(): PreviewPage {
@@ -18,13 +19,22 @@ export function readPreviewPage(): PreviewPage {
     return 'signup';
   }
   if (path === previewPaths.notifications) return 'notifications';
+  if (path === previewPaths.partner) return 'partner';
   if (path === previewPaths.chats) return 'chats';
   if (path === previewPaths.more) return 'more';
   return 'home';
 }
 
 export type OpenChat = 'partner' | 'ayesha' | 'usman' | 'sara' | 'system' | 'contacts' | 'new';
-export type NavigatePreview = (page: PreviewPage, chat?: OpenChat) => void;
+export type PartnerView = 'overview' | 'details' | 'manage' | 'invitations' | 'welcome' | 'find' | 'send' | 'sent' | 'received' | 'active' | 'declined' | 'expired' | 'verification' | 'safety';
+export type NavigatePreview = {
+  (page: 'partner', view?: PartnerView): void;
+  (page: Exclude<PreviewPage, 'partner'>, chat?: OpenChat): void;
+};
+
+export function partnerEntryPath(view?: PartnerView) {
+  return previewPaths.partner + (view && view !== 'overview' ? '?view=' + view : '');
+}
 
 export function chatEntryPath(chat?: OpenChat) {
   if (!chat) return previewPaths.chats;

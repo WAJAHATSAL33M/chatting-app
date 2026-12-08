@@ -498,7 +498,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
               {!messages[contact].some(message => message.seconds || message.photo) && <Hero icon="gallery" title="No shared media yet" subtitle="Photos and voice messages will appear here." />}
             </>}
             {view === 'system' && <>
-              <Hero icon="megaphone" title="System updates" subtitle="Verification and partnership updates appear here." />
+              <Hero icon="megaphone" title="System updates" subtitle={'Verification and partnership updates appear\nhere.'} />
               <View style={[style.status, style.green]}><Icon name="shield" color="#1d6948" size={23} /><View style={style.rowCopy}><Text style={[style.label, style.greenText]}>Identity review complete</Text><Text style={[style.body, style.greenText]}>Your identity verification was approved.</Text></View></View>
               <View style={style.status}><Icon name="heart" color={purple} size={23} /><View style={style.rowCopy}><Text style={[style.label, style.purple]}>Partnership is active</Text><Text style={[style.body, style.purple]}>You and Hamna have a verified partnership.</Text></View></View>
             </>}
@@ -517,7 +517,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
             <FooterItem title="Contacts" icon="people" active={view === 'contacts'} onPress={() => go({ ...base, view: 'contacts' })} />
           </> : <>
             <FooterItem title="Home" icon="home" onPress={() => navigate('home')} />
-            <FooterItem title="Partner" icon="heart" onPress={() => openThread('partner')} />
+            <FooterItem title="Partner" icon="heart" onPress={() => navigate('partner')} />
             <FooterItem title="Chats" icon="chat" active onPress={() => go(base)} />
             <FooterItem title="Settings" icon="gear" onPress={() => navigate('more')} />
           </>}

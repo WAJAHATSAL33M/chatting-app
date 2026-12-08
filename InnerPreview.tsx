@@ -143,7 +143,7 @@ export function FooterItem({ title, icon, active, onPress }: {
   );
 }
 
-export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 'signup' | 'chats'>; navigate: NavigatePreview }) {
+export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 'signup' | 'chats' | 'partner'>; navigate: NavigatePreview }) {
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set(['invite', 'message']));
   const [detail, setDetail] = useState<Detail | null>(null);
   const isHome = page === 'home';
@@ -167,7 +167,7 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
     });
     if (notice.id === 'message') navigate('chats', 'partner');
     else if (notice.id === 'identity') navigate('chats', 'system');
-    else setDetail(notice.detail);
+    else navigate('partner', 'received');
   }
 
   const header = isHome ? (
@@ -204,7 +204,7 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
               style={StyleSheet.absoluteFill} />
             {isHome && (
               <>
-                <PartnerCard onPress={() => setDetail(partner)} />
+                <PartnerCard onPress={() => navigate('partner', 'details')} />
                 <View style={styles.partnerNotice}>
                   <Icon name="shield" color="#1d6948" size={19} />
                   <View style={styles.rowCopy}>
@@ -274,9 +274,9 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
             )}
             {page === 'more' && (
               <View style={styles.card}>
-                <MenuRow title={partner.title} icon="heart" onPress={() => setDetail(partner)} />
-                <View style={styles.divider}><MenuRow title={invitation.title} icon="mail" onPress={() => setDetail(invitation)} /></View>
-                <View style={styles.divider}><MenuRow title={verification.title} icon="shield" onPress={() => setDetail(verification)} /></View>
+                <MenuRow title={partner.title} icon="heart" onPress={() => navigate('partner', 'details')} />
+                <View style={styles.divider}><MenuRow title={invitation.title} icon="mail" onPress={() => navigate('partner', 'manage')} /></View>
+                <View style={styles.divider}><MenuRow title={verification.title} icon="shield" onPress={() => navigate('partner', 'verification')} /></View>
                 <View style={styles.divider}><MenuRow title="Notifications" icon="bell" onPress={() => navigate('notifications')} /></View>
                 <View style={styles.divider}><MenuRow title={settings.title} icon="gear" onPress={() => setDetail(settings)} /></View>
                 <View style={styles.divider}><MenuRow title={support.title} icon="support" onPress={() => setDetail(support)} /></View>
@@ -293,7 +293,7 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
             ) : (
               <>
                 <FooterItem title="Home" icon="home" active onPress={toHome} />
-                <FooterItem title="Partner" icon="heart" onPress={() => setDetail(partner)} />
+                <FooterItem title="Partner" icon="heart" onPress={() => navigate('partner')} />
                 <FooterItem title="Chats" icon="chat" onPress={() => navigate('chats')} />
                 <FooterItem title="Settings" icon="gear" onPress={() => setDetail(settings)} />
               </>
