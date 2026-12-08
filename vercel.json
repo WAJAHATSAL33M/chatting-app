@@ -32,6 +32,10 @@
     {
       "source": "/separation",
       "destination": "/index.html"
+    },
+    {
+      "source": "/settings",
+      "destination": "/index.html"
     }
   ]
 }

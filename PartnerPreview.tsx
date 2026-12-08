@@ -401,7 +401,7 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
         <FooterItem title="Home" icon="home" onPress={() => navigate('home')} />
         <FooterItem title="Partner" icon="heart" active onPress={() => go('overview')} />
         <FooterItem title="Chats" icon="chat" onPress={() => navigate('chats')} />
-        <FooterItem title="Settings" icon="gear" onPress={() => navigate('more')} />
+        <FooterItem title="Settings" icon="gear" onPress={() => navigate('settings')} />
       </View>}
     </SafeAreaView>
   </KeyboardAvoidingView></View>;

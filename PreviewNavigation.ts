@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-export type PreviewPage = 'home' | 'signup' | 'notifications' | 'more' | 'chats' | 'partner' | 'verification' | 'separation';
+export type PreviewPage = 'home' | 'signup' | 'notifications' | 'more' | 'chats' | 'partner' | 'verification' | 'separation' | 'settings';
 
 export const previewPaths: Record<PreviewPage, string> = {
   home: '/',
@@ -11,6 +11,7 @@ export const previewPaths: Record<PreviewPage, string> = {
   partner: '/partner',
   verification: '/verification',
   separation: '/separation',
+  settings: '/settings',
 };
 
 export function readPreviewPage(): PreviewPage {
@@ -21,6 +22,7 @@ export function readPreviewPage(): PreviewPage {
     return 'signup';
   }
   if (path === previewPaths.notifications) return 'notifications';
+  if (path === previewPaths.settings) return 'settings';
   if (path === previewPaths.separation) return 'separation';
   if (path === previewPaths.verification) return 'verification';
   if (path === previewPaths.partner) return 'partner';

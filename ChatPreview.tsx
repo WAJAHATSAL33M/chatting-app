@@ -377,7 +377,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
           </View>
           {group ? <View style={style.headerIcons}>
             <IconButton label="Notifications" icon="bell" count={noticeCount} onPress={() => { setNoticeCount(0); navigate('notifications'); }} />
-            <IconButton label="Settings" icon="gear" onPress={() => navigate('more')} />
+            <IconButton label="Settings" icon="gear" onPress={() => navigate('settings')} />
           </View> : isThread || view === 'info' ?
             <IconButton label="Conversation options" icon="more" color="#fff" onPress={() => setMenu(!menu)} /> :
             <View style={style.headerSpacer} />}
@@ -523,7 +523,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
             <FooterItem title="Home" icon="home" onPress={() => navigate('home')} />
             <FooterItem title="Partner" icon="heart" onPress={() => navigate('partner')} />
             <FooterItem title="Chats" icon="chat" active onPress={() => go(base)} />
-            <FooterItem title="Settings" icon="gear" onPress={() => navigate('more')} />
+            <FooterItem title="Settings" icon="gear" onPress={() => navigate('settings')} />
           </>}
         </View></View>
         {!!photoViewer && <View style={style.viewer} accessibilityViewIsModal>

@@ -9,6 +9,7 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Icon } from './AuthIcon';
 import type { IconName } from './AuthIcon';
+import { SettingsPreview } from './SettingsPreview';
 import { SeparationPreview } from './SeparationPreview';
 import { VerificationPreview } from './VerificationPreview';
 import { PartnerPreview } from './PartnerPreview';
@@ -456,7 +457,7 @@ export default function App() {
   if (!fontsLoaded && !fontError) return <View style={styles.centerShell} />;
   return (
     <SafeAreaProvider>
-      {page === 'signup' ? <Auth /> : page === 'chats' ? <ChatPreview entry={chatEntry} navigate={navigate} /> : page === 'partner' ? <PartnerPreview entry={partnerEntry} navigate={navigate} /> : page === 'verification' ? <VerificationPreview entry={verificationEntry} navigate={navigate} /> : page === 'separation' ? <SeparationPreview entry={separationEntry} navigate={navigate} /> : <InnerPreview page={page} navigate={navigate} />}
+      {page === 'signup' ? <Auth /> : page === 'chats' ? <ChatPreview entry={chatEntry} navigate={navigate} /> : page === 'partner' ? <PartnerPreview entry={partnerEntry} navigate={navigate} /> : page === 'verification' ? <VerificationPreview entry={verificationEntry} navigate={navigate} /> : page === 'separation' ? <SeparationPreview entry={separationEntry} navigate={navigate} /> : page === 'settings' ? <SettingsPreview navigate={navigate} /> : <InnerPreview page={page} navigate={navigate} />}
     </SafeAreaProvider>
   );
 }

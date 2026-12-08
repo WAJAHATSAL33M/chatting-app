@@ -236,7 +236,7 @@ export function SeparationPreview({ entry, navigate }: { entry?: SeparationView;
       </ScrollView>
       {view === 'safety' && <View style={styles.footer}>
         <FooterItem title="Home" icon="home" onPress={home} /><FooterItem title="Partner" icon="heart" active onPress={() => navigate('partner')} />
-        <FooterItem title="Chats" icon="chat" onPress={() => navigate('chats')} /><FooterItem title="Settings" icon="gear" onPress={() => navigate('more')} />
+        <FooterItem title="Chats" icon="chat" onPress={() => navigate('chats')} /><FooterItem title="Settings" icon="gear" onPress={() => navigate('settings')} />
       </View>}
     </SafeAreaView>
     <Modal transparent visible={!!dialog} animationType="fade" onRequestClose={() => setDialog(undefined)}>

@@ -27,8 +27,6 @@ type Detail = { title: string; text: string };
 const partner = { title: 'My Partner', text: 'You and Hamna are a verified couple in this preview.' };
 const invitation = { title: 'Partner Invitation', text: 'Ali Khan sent a partner invitation. This is a sample notification.' };
 const verification = { title: 'KYC Verification', text: 'Identity review complete. Your KYC verification is complete in this preview.' };
-const premium = { title: 'Premium', text: 'Explore more couple features. Subscriptions are represented by this preview.' };
-const settings = { title: 'Settings', text: 'Account, privacy, and notification settings will appear here.' };
 const support = { title: 'Help & Support', text: 'Help and support will be available here.' };
 
 const chats = [
@@ -143,7 +141,7 @@ export function FooterItem({ title, icon, active, onPress }: {
   );
 }
 
-export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 'signup' | 'chats' | 'partner' | 'verification' | 'separation'>; navigate: NavigatePreview }) {
+export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 'signup' | 'chats' | 'partner' | 'verification' | 'separation' | 'settings'>; navigate: NavigatePreview }) {
   const [unread, setUnread] = useState<ReadonlySet<string>>(() => new Set(['invite', 'message']));
   const [detail, setDetail] = useState<Detail | null>(null);
   const isHome = page === 'home';
@@ -180,14 +178,14 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
       </View>
       <View style={styles.headerActions}>
         <IconButton label="Notifications" icon="bell" count={unread.size} onPress={() => navigate('notifications')} />
-        <IconButton label="Settings" icon="gear" onPress={() => setDetail(settings)} />
+        <IconButton label="Settings" icon="gear" onPress={() => navigate('settings')} />
       </View>
     </>
   ) : (
     <>
       <IconButton label="Back to Home" icon="back" color={isNotifications ? '#fff' : ink} onPress={toHome} />
       <Text accessibilityRole="header" style={[styles.headerTitle, isNotifications && styles.white]}>{isNotifications ? 'Notifications' : 'More'}</Text>
-      {isNotifications ? <View style={styles.iconButton} /> : <IconButton label="More options" icon="more" onPress={() => setDetail(settings)} />}
+      {isNotifications ? <View style={styles.iconButton} /> : <IconButton label="More options" icon="more" onPress={() => navigate('settings')} />}
     </>
   );
 
@@ -219,7 +217,6 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
                     <View style={styles.buttonContents}><Icon name="chat" color="#fff" size={16} /><Text style={styles.whiteLabel}>Chats</Text></View>
                   </Pressable>
                   <Pressable accessibilityRole="button" style={styles.tab} onPress={() => navigate('verification', 'profile')}><Icon name="person" color={ink} size={15} /><Text style={styles.label}>Profile</Text></Pressable>
-                  <Pressable accessibilityRole="button" style={styles.tab} onPress={() => setDetail(premium)}><Icon name="crown" color={ink} size={15} /><Text style={styles.label}>Premium</Text></Pressable>
                   <Pressable accessibilityRole="button" style={styles.tab} onPress={() => navigate('more')}><Icon name="more" color={ink} size={15} /><Text style={styles.label}>More</Text></Pressable>
                 </View>
                 <View>
@@ -240,17 +237,7 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
                     </Pressable>
                   ))}
                 </View>
-                <View style={styles.premiumBanner}>
-                  <LinearGradient colors={['#fbece3', '#f5e0e9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                  <View style={styles.buttonContents}>
-                    <Icon name="star" color="#e7a428" fill="#ffca58" size={24} />
-                    <View style={styles.rowCopy}>
-                      <Text style={styles.label}>Upgrade to Premium</Text>
-                      <Text style={styles.premiumCopy}>Explore more couple features</Text>
-                    </View>
-                    <GradientButton label="Go Premium" icon="chevron" onPress={() => setDetail(premium)} />
-                  </View>
-                </View>
+
               </>
             )}
             {isNotifications && (
@@ -279,7 +266,7 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
                 <View style={styles.divider}><MenuRow title={invitation.title} icon="mail" onPress={() => navigate('partner', 'manage')} /></View>
                 <View style={styles.divider}><MenuRow title={verification.title} icon="shield" onPress={() => navigate('verification')} /></View>
                 <View style={styles.divider}><MenuRow title="Notifications" icon="bell" onPress={() => navigate('notifications')} /></View>
-                <View style={styles.divider}><MenuRow title={settings.title} icon="gear" onPress={() => setDetail(settings)} /></View>
+                <View style={styles.divider}><MenuRow title="Settings" icon="gear" onPress={() => navigate('settings')} /></View>
                 <View style={styles.divider}><MenuRow title={support.title} icon="support" onPress={() => setDetail(support)} /></View>
               </View>
             )}
@@ -296,7 +283,7 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
                 <FooterItem title="Home" icon="home" active onPress={toHome} />
                 <FooterItem title="Partner" icon="heart" onPress={() => navigate('partner')} />
                 <FooterItem title="Chats" icon="chat" onPress={() => navigate('chats')} />
-                <FooterItem title="Settings" icon="gear" onPress={() => setDetail(settings)} />
+                <FooterItem title="Settings" icon="gear" onPress={() => navigate('settings')} />
               </>
             )}
           </View>
@@ -362,8 +349,6 @@ const styles = StyleSheet.create({
   chatMeta: { alignItems: 'flex-end', gap: 4 },
   chatCount: { height: 22, minWidth: 22, paddingHorizontal: 4, borderRadius: 11, backgroundColor: '#9594a8', alignItems: 'center', justifyContent: 'center' },
   pinnedCount: { backgroundColor: purple },
-  premiumBanner: { marginTop: 'auto', minHeight: 49, paddingHorizontal: 8, paddingVertical: 7, borderRadius: 13, overflow: 'hidden' },
-  premiumCopy: { color: muted, fontFamily: regular, fontSize: 9, lineHeight: 13 },
   gradientButton: { borderRadius: 24, paddingHorizontal: 10, minHeight: 34, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', boxShadow: '0 3px 8px rgba(77, 31, 180, 0.20)' },
   roundButton: { width: 49, height: 49, borderRadius: 25 },
   pressed: { opacity: 0.78 },
