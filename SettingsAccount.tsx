@@ -12,15 +12,17 @@ const muted = '#514c5c';
 const bold = 'Inter_700Bold';
 const regular = 'Inter_400Regular';
 const sampleCode = '123456';
-const initialProfile = { name: 'Ali Khan', handle: '@ali_khan786', bio: 'Life is better together ❤️', email: 'ali@example.com', phone: '•••• 78' };
+const initialProfile = { name: 'Zargham Babar', handle: '@zargham_babar', bio: 'Life is better together ❤️', email: 'zargham@example.com', phone: '•••• 78' };
 const countries = ['Pakistan +92', 'United Kingdom +44', 'United States +1'] as const;
 const visibilityOptions = ['My contacts', 'My partner only', 'Only me'] as const;
 const reasons = ['Harassment', 'Impersonation', 'Spam', 'Other'];
 const topics = ['Account', 'Identity verification', 'Partnership and separation', 'Subscription', 'Other'];
 const people = [
-  { name: 'Usman Ali', handle: '@usmanali', avatar: portraits.usman },
-  { name: 'Ayesha Khan', handle: '@ayesha_k', avatar: portraits.ayesha },
-  { name: 'Sara Malik', handle: '@saramalik', avatar: portraits.sara },
+  { name: 'Wajahat Ur Rehman', handle: '@wajahat_ur_rehman', avatar: portraits.usman },
+  { name: 'Aleeza Iqbal', handle: '@aleeza_iqbal', avatar: portraits.ayesha },
+  { name: 'Mudassir', handle: '@mudassir', avatar: portraits.mudassir },
+  { name: 'Namra', handle: '@namra', avatar: portraits.namra },
+  { name: 'Huzaifa', handle: '@huzaifa', avatar: portraits.sara },
 ];
 type Visibility = typeof visibilityOptions[number];
 type IdentityChange = 'email' | 'phone';
@@ -184,7 +186,7 @@ export function SettingsAccount({ screen, go, navigate }: { screen: SettingsView
       </View>
       <View style={[style.card, style.metrics]}>{([['chat', '120', 'Messages'], ['month', 'Joined', 'Jan 2025']] as const).map(([icon, label, detail]) =>
         <View style={style.metric} key={label}><Icon name={icon} size={17} color={purple} /><Text style={style.label}>{label}</Text><Text style={style.body}>{detail}</Text></View>)}</View>
-      <View style={style.partnerCard}><Avatar source={portraits.hamna} size={40} status="verified" /><View style={style.copy}><Text style={style.label}>My Partner · Hamna Khan</Text><Text style={style.body}>Together since Jan 2025</Text></View>
+      <View style={style.partnerCard}><Avatar source={portraits.hamna} size={40} status="verified" /><View style={style.copy}><Text style={style.label}>My Partner · Aqsa Zargham</Text><Text style={style.body}>Together since Jan 2025</Text></View>
         <Pressable accessibilityRole="button" onPress={() => navigate('partner', 'details')}><Text style={style.verified}>Verified Couple</Text></Pressable></View>
       <View style={style.profileVerification}><Row label="Verification Status" detail="Identity, phone and email verified" icon="shield" onPress={() => navigate('verification', 'approved')} /></View>
       <View style={style.card}>{profileLinks.map(([label, route, icon], index) => <Row key={route} label={label} icon={icon} divided={index > 0} onPress={() => go(route)} />)}</View>

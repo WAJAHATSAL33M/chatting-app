@@ -81,8 +81,8 @@ function HeroIcon({ icon }: { icon: IconName }) {
 }
 
 const portraits = [
-  { name: 'Ali Khan', image: require('./assets/ali.png') },
-  { name: 'Hamna Khan', image: require('./assets/hamna.png') },
+  { name: 'Zargham Babar', image: require('./assets/ali.png') },
+  { name: 'Aqsa Zargham', image: require('./assets/hamna.png') },
 ];
 
 function CoupleCard() {
@@ -330,12 +330,12 @@ function Auth() {
 
             {isSignup && (
               <>
-                <Field label="Full name" icon="person" placeholder="Ali Khan" value={name} onChangeText={update('name', setName)} autoComplete="name" maxLength={80} error={errors.name} />
-                <Field label="Username" icon="at" placeholder="@ali_khan786" value={username} onChangeText={update('username', setUsername)} autoComplete="username-new" autoCapitalize="none" autoCorrect={false} maxLength={25} error={errors.username} />
+                <Field label="Full name" icon="person" placeholder="Zargham Babar" value={name} onChangeText={update('name', setName)} autoComplete="name" maxLength={80} error={errors.name} />
+                <Field label="Username" icon="at" placeholder="@zargham_babar" value={username} onChangeText={update('username', setUsername)} autoComplete="username-new" autoCapitalize="none" autoCorrect={false} maxLength={25} error={errors.username} />
               </>
             )}
             {(isSignup || isSignin || isReset) && (
-              <Field label={isReset ? "Account email" : "Email"} icon="mail" placeholder="ali@example.com" value={email} onChangeText={update('email', setEmail)} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} error={errors.email} />
+              <Field label={isReset ? "Account email" : "Email"} icon="mail" placeholder="zargham@example.com" value={email} onChangeText={update('email', setEmail)} autoComplete="email" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={254} error={errors.email} />
             )}
             {(isSignup || isSignin) && (
               <Field label="Password" icon="lock" placeholder={isSignup ? 'Enter a password' : 'Enter your password'} value={password} onChangeText={update('password', setPassword)} autoComplete={isSignup ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} showPassword={showPassword} togglePassword={() => setShowPassword(!showPassword)} maxLength={128} onSubmitEditing={submit} error={errors.password} />

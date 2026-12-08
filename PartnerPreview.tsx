@@ -14,9 +14,9 @@ const purple = '#5c2bd7';
 const ink = '#18152b';
 const muted = '#53505d';
 const white = '#fff';
-const ali = { name: 'Ali Khan', username: '@ali_khan786', photo: portraits.ali };
-const hamna = { name: 'Hamna Khan', username: '@hamna786', photo: portraits.hamna };
-const ayesha = { name: 'Ayesha Khan', username: '@ayesha_k', photo: portraits.ayesha };
+const ali = { name: 'Zargham Babar', username: '@zargham_babar', photo: portraits.ali };
+const hamna = { name: 'Aqsa Zargham', username: '@aqsa_zargham', photo: portraits.hamna };
+const ayesha = { name: 'Aleeza Iqbal', username: '@aleeza_iqbal', photo: portraits.ayesha };
 const titles: Record<PartnerView, string> = {
   overview: 'Partner', details: 'My Partner', manage: 'Partner Invitation', invitations: 'Invitations',
   welcome: 'Partner', find: 'Find your partner', send: 'Send invitation', sent: 'Invitation sent',
@@ -161,7 +161,7 @@ function Field({ label, icon, placeholder, value, onChange, onSubmit }: {
 export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navigate: NavigatePreview }) {
   const [{ view, tab }, setRoute] = useState(() => getRoute(entry));
   const [demo, setDemo] = useState(getDemo);
-  const [query, setQuery] = useState(() => getRoute(entry).view === 'find' ? '@hamna786' : '');
+  const [query, setQuery] = useState(() => getRoute(entry).view === 'find' ? '@aqsa_zargham' : '');
   const [message, setMessage] = useState('');
   const [menu, setMenu] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -183,7 +183,7 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
   function go(next: PartnerView, nextTab: Tab = 'Sent') {
     setMenu(false);
     setFeedback('');
-    if (next === 'find' && view !== 'send' && view !== 'manage') setQuery('@hamna786');
+    if (next === 'find' && view !== 'send' && view !== 'manage') setQuery('@aqsa_zargham');
     setRoute({ view: next, tab: nextTab });
     if (Platform.OS === 'web') {
       const path = partnerEntryPath(next) + (next === 'invitations' && nextTab === 'Received' ? '&tab=received' : '');
@@ -305,7 +305,7 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
             <View style={styles.between}><View style={styles.inline}><Icon name="bell" color={purple} size={17} /><Text style={styles.section}>Incoming Invitation</Text></View><Pill label={demo.incoming === 'pending' ? 'Just now' : demo.incoming === 'active' ? 'Accepted' : 'Declined'} tone="pink" /></View>
             <Pressable accessibilityRole="button" onPress={received} style={styles.incomingPerson}>
               <Avatar source={ali.photo} size={70} status="verified" />
-              <Text style={styles.label}>Ali Khan</Text><Text style={styles.body}>wants to be your partner</Text>
+              <Text style={styles.label}>Zargham Babar</Text><Text style={styles.body}>wants to be your partner</Text>
             </Pressable>
             <Text style={[styles.quote, styles.center]}>“Let’s build something beautiful together ❤️”</Text>
             {demo.incoming === 'pending' ? <View style={styles.pairActions}>
@@ -321,9 +321,9 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
           ))}</View>
           {tab === 'Sent' ? demo.outgoing === 'withdrawn' ?
             <Hero title="No sent invitations" subtitle="Invitations you send will appear here." /> :
-            <Card><PersonRow person={hamna} compact subtitle="@hamna786 · Just now" badge="Pending" tone="yellow" onPress={() => go('sent')} /></Card> :
+            <Card><PersonRow person={hamna} compact subtitle="@aqsa_zargham · Just now" badge="Pending" tone="yellow" onPress={() => go('sent')} /></Card> :
             <Card>
-              <PersonRow person={ali} compact subtitle="@ali_khan786 · Just now" badge={demo.incoming === 'active' ? 'Accepted' : demo.incoming === 'declined' ? 'Declined' : 'Pending'} tone={demo.incoming === 'active' ? 'green' : demo.incoming === 'declined' ? 'pink' : 'yellow'} onPress={received} />
+              <PersonRow person={ali} compact subtitle="@zargham_babar · Just now" badge={demo.incoming === 'active' ? 'Accepted' : demo.incoming === 'declined' ? 'Declined' : 'Pending'} tone={demo.incoming === 'active' ? 'green' : demo.incoming === 'declined' ? 'pink' : 'yellow'} onPress={received} />
               <Menu title="Expired invitation" subtitle="Past invitation" icon="clock" divided onPress={() => go('expired')} />
             </Card>}
           <View style={styles.actions}><Action label="Find a partner" icon="searchPerson" variant="secondary" onPress={() => go('welcome')} /></View>
@@ -337,21 +337,21 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
           </View>
         </>}
         {view === 'find' && <>
-          <Field label="Search users" icon="search" placeholder="@hamna786" value={query} onChange={setQuery} onSubmit={() => found && go('send')} />
+          <Field label="Search users" icon="search" placeholder="@aqsa_zargham" value={query} onChange={setQuery} onSubmit={() => found && go('send')} />
           <Text style={styles.section}>Search results</Text>
           {found ? <Card><PersonRow person={hamna} compact badge="Verified" onPress={() => go('send')} /></Card> :
-            <Text style={styles.body}>{match ? 'No users found. Try a different name or username.' : 'Search for Hamna Khan or @hamna786.'}</Text>}
+            <Text style={styles.body}>{match ? 'No users found. Try a different name or username.' : 'Search for Aqsa Zargham or @aqsa_zargham.'}</Text>}
           <Banner title="Partner eligibility" subtitle="Both accounts must be verified and available to pair." icon="shield" />
-          <View style={styles.actions}><Action label="Continue with Hamna" disabled={!found} onPress={() => go('send')} /></View>
+          <View style={styles.actions}><Action label="Continue with Aqsa" disabled={!found} onPress={() => go('send')} /></View>
         </>}
         {view === 'send' && <>
-          <Hero icon="send" title="Invite Hamna" subtitle="Hamna can accept or decline your request." />
+          <Hero icon="send" title="Invite Aqsa" subtitle="Aqsa can accept or decline your request." />
           <Card><PersonRow person={hamna} badge="Verified" /></Card>
           <Field label="Message (optional)" icon="chat" placeholder="I’d like us to pair on Linksay." value={message} onChange={setMessage} />
           <View style={styles.actions}><Action label="Send invitation" onPress={send} /><Action label="Cancel" variant="secondary" onPress={back} /></View>
         </>}
         {view === 'sent' && <>
-          <Hero icon="mailCheck" title={demo.outgoing === 'withdrawn' ? 'Invitation withdrawn' : 'Waiting for Hamna'} subtitle={demo.outgoing === 'withdrawn' ? 'The invitation is no longer pending.' : 'We’ll let you know when Hamna responds.'} />
+          <Hero icon="mailCheck" title={demo.outgoing === 'withdrawn' ? 'Invitation withdrawn' : 'Waiting for Aqsa'} subtitle={demo.outgoing === 'withdrawn' ? 'The invitation is no longer pending.' : 'We’ll let you know when Aqsa responds.'} />
           {demo.outgoing !== 'withdrawn' && <Card><PersonRow person={hamna} badge="Pending" tone="yellow" /></Card>}
           {demo.outgoing === 'pending' && !!message.trim() && <Text style={styles.quote}>“{message.trim()}”</Text>}
           <View style={styles.actions}>
@@ -362,7 +362,7 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
           </View>
         </>}
         {view === 'received' && <>
-          <Hero icon="brand" title="Ali sent you an invitation" subtitle="Review the invitation before deciding." />
+          <Hero icon="brand" title="Zargham sent you an invitation" subtitle="Review the invitation before deciding." />
           <Card><PersonRow person={ali} badge="Verified" /></Card>
           <Text style={styles.quote}>“I’d like us to pair on Linksay.”</Text>
           <Banner title="One active partnership" subtitle="Accepting links your two accounts as verified partners." icon="shield" tone="green" />
@@ -374,7 +374,7 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
           </View>
         </>}
         {view === 'active' && <>
-          <Hero icon="brand" tone="green" title="You’re verified partners" subtitle="Your partnership with Hamna is now active." />
+          <Hero icon="brand" tone="green" title="You’re verified partners" subtitle="Your partnership with Aqsa is now active." />
           <Couple />
           <View style={styles.actions}><Action label="Go to My Partner" onPress={() => go('details')} /><Action label="Open couple chat" variant="secondary" onPress={chat} /></View>
         </>}

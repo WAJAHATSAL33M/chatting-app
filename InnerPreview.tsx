@@ -21,27 +21,29 @@ export const portraits = {
   ayesha: require('./assets/ayesha.png'),
   usman: require('./assets/usman.png'),
   sara: require('./assets/sara.png'),
+  mudassir: require('./assets/mudassir.png'),
+  namra: require('./assets/namra.png'),
 };
 
 type Detail = { title: string; text: string };
-const partner = { title: 'My Partner', text: 'You and Hamna are a verified couple in this preview.' };
-const invitation = { title: 'Partner Invitation', text: 'Ali Khan sent a partner invitation. This is a sample notification.' };
+const partner = { title: 'My Partner', text: 'You and Aqsa are a verified couple in this preview.' };
+const invitation = { title: 'Partner Invitation', text: 'Zargham Babar sent a partner invitation. This is a sample notification.' };
 const verification = { title: 'KYC Verification', text: 'Identity review complete. Your KYC verification is complete in this preview.' };
 const support = { title: 'Help & Support', text: 'Help and support will be available here.' };
 
 const chats = [
-  { title: 'Ali & Hamna', text: 'I love you ❤️', date: '9:41 PM', photo: portraits.ali, unread: 1, pinned: true },
+  { title: 'Zargham & Aqsa', text: 'I love you ❤️', date: '9:41 PM', photo: portraits.ali, unread: 1, pinned: true },
   { title: 'System', text: 'Your KYC verification is complete!', date: 'Yesterday' },
-  { title: 'Ayesha Khan', text: 'Ki haal hain?', date: 'Yesterday', photo: portraits.ayesha, unread: 2, online: true },
-  { title: 'Usman Ali', text: 'Good night 😊', date: 'Mon', photo: portraits.usman, unread: 1 },
-  { title: 'Sara Malik', text: 'Thanks!', date: 'Sun', photo: portraits.sara },
+  { title: 'Aleeza Iqbal', text: 'Ki haal hain?', date: 'Yesterday', photo: portraits.ayesha, unread: 2, online: true },
+  { title: 'Wajahat Ur Rehman', text: 'Good night 😊', date: 'Mon', photo: portraits.usman, unread: 1 },
+  { title: 'Huzaifa', text: 'Thanks!', date: 'Sun', photo: portraits.sara },
 ];
 
 const chatEntries: OpenChat[] = ['partner', 'system', 'ayesha', 'usman', 'sara'];
 
 const notices = [
-  { id: 'invite', title: 'Partner invitation received', subtitle: 'Ali Khan • Just now', icon: 'heart', detail: invitation },
-  { id: 'message', title: 'New message from Hamna', subtitle: 'Ali & Hamna • 5 min ago', icon: 'chat', detail: chats[0] },
+  { id: 'invite', title: 'Partner invitation received', subtitle: 'Zargham Babar • Just now', icon: 'heart', detail: invitation },
+  { id: 'message', title: 'New message from Aqsa', subtitle: 'Zargham & Aqsa • 5 min ago', icon: 'chat', detail: chats[0] },
   { id: 'identity', title: 'Identity review complete', subtitle: 'Verification • Yesterday', icon: 'shield', detail: verification },
 ] as const;
 
@@ -91,11 +93,11 @@ export function IconButton({ label, icon, onPress, color = ink, count }: {
 
 function PartnerCard({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Ali and Hamna, verified couple" onPress={onPress} style={styles.partnerCard}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Zargham Babar and Aqsa Zargham, verified couple" onPress={onPress} style={styles.partnerCard}>
       <LinearGradient colors={['#f3e9fa', '#fff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.6 }} style={StyleSheet.absoluteFill} />
       <View style={styles.partnerPerson}>
         <Avatar source={portraits.ali} size={69} status="verified" />
-        <Text style={styles.partnerName}>Ali</Text>
+        <Text style={styles.partnerName}>Zargham Babar</Text>
         <Text style={styles.small}>Verified User</Text>
       </View>
       <View style={styles.partnerCenter}>
@@ -108,7 +110,7 @@ function PartnerCard({ onPress }: { onPress: () => void }) {
       </View>
       <View style={styles.partnerPerson}>
         <Avatar source={portraits.hamna} size={69} status="verified" />
-        <Text style={styles.partnerName}>Hamna</Text>
+        <Text style={styles.partnerName}>Aqsa Zargham</Text>
         <Text style={styles.small}>Verified User</Text>
       </View>
     </Pressable>
@@ -322,8 +324,8 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 10, gap: 12 },
   homeContent: { gap: 9 },
   partnerCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff', overflow: 'hidden', minHeight: 138, borderRadius: 16, borderWidth: 1, borderColor: '#e4dfe9', paddingHorizontal: 9, paddingVertical: 12 },
-  partnerPerson: { flex: 1, alignItems: 'center', gap: 5 },
-  partnerName: { color: ink, fontFamily: bold, fontSize: 15, lineHeight: 20 },
+  partnerPerson: { flex: 1, minWidth: 0, alignItems: 'center', gap: 5 },
+  partnerName: { color: ink, fontFamily: bold, fontSize: 15, lineHeight: 20, textAlign: 'center' },
   partnerCenter: { flex: 1.3, alignItems: 'center', gap: 5, paddingHorizontal: 2 },
   verifiedBadge: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 12, backgroundColor: '#c3efda' },
   verifiedText: { color: '#1d6948', fontFamily: bold, fontSize: 9, textAlign: 'center' },

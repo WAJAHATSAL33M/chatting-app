@@ -25,12 +25,12 @@ type Tone = keyof typeof palette;
 const config: Record<SeparationView, { title: string; heading: string; subtitle: string; icon?: IconName; tone?: Tone }> = {
   confirm: { title: 'Separation Request', heading: 'Are you sure you want to request separation?', subtitle: 'Your partner will have 7 days to review the request.' },
   sent: { title: 'Separation Request', heading: 'Separation Request Sent!', subtitle: 'Your partner has 7 days to review your request in this preview.' },
-  received: { title: 'Separation Request', heading: 'Do you want to accept this request?', subtitle: 'Accepting ends your partnership with Ali.' },
+  received: { title: 'Separation Request', heading: 'Do you want to accept this request?', subtitle: 'Accepting ends your partnership with Zargham.' },
   approved: { title: 'Separation Result', heading: 'Separation Approved!', subtitle: 'Your partnership has ended.' },
   declined: { title: 'Separation Request', heading: 'Request Declined', subtitle: 'The separation request was declined.', icon: 'close', tone: 'pink' },
   pending: { title: 'Partnership Status', heading: 'Separation Pending', subtitle: 'You’ve requested separation and are waiting for your partner’s response.' },
   'decline-confirm': { title: 'Decline separation', heading: 'Decline this request?', subtitle: 'Your partnership will remain active.', icon: 'heart' },
-  'cancel-confirm': { title: 'Cancel separation', heading: 'Cancel your request?', subtitle: 'Hamna will see that the request was withdrawn in this preview.', icon: 'undo' },
+  'cancel-confirm': { title: 'Cancel separation', heading: 'Cancel your request?', subtitle: 'Aqsa will see that the request was withdrawn in this preview.', icon: 'undo' },
   canceled: { title: 'Separation result', heading: 'Request canceled', subtitle: 'Your partnership is still active.', icon: 'circleCheck' },
   expired: { title: 'Separation result', heading: 'Response window ended', subtitle: 'The request received no response.', icon: 'clock', tone: 'yellow' },
   safety: { title: 'Partnership safety', heading: 'Your safety options', subtitle: 'You can leave your in-app partnership at any time.', icon: 'plainShield' },
@@ -75,7 +75,7 @@ function Row({ label, icon, divided, onPress }: { label: string; icon: IconName;
 
 function Portrait({ person, size }: { person: 'ali' | 'hamna'; size: number }) {
   return <View style={{ width: size, height: size }}>
-    <Image accessibilityLabel={person === 'ali' ? 'Ali Khan' : 'Hamna Khan'} source={portraits[person]} style={{ width: size, height: size, borderRadius: size / 4 }} />
+    <Image accessibilityLabel={person === 'ali' ? 'Zargham Babar' : 'Aqsa Zargham'} source={portraits[person]} style={{ width: size, height: size, borderRadius: size / 4 }} />
     <View style={styles.badge}><Icon name="check" color="#fff" size={13} /></View>
   </View>;
 }
@@ -184,7 +184,7 @@ export function SeparationPreview({ entry, navigate }: { entry?: SeparationView;
       </View>
       <ScrollView style={styles.panel} contentContainerStyle={styles.content} key={view} keyboardShouldPersistTaps="handled">
         <LinearGradient colors={['#f2ecfa', surface, surface]} locations={[0, 0.48, 1]} style={StyleSheet.absoluteFill} />
-        {view === 'received' && <Banner title="Separation Request Received" text="Ali has requested to end the partnership." icon="bell" tone="pink" />}
+        {view === 'received' && <Banner title="Separation Request Received" text="Zargham has requested to end the partnership." icon="bell" tone="pink" />}
         <View style={[styles.hero, view === 'received' && styles.receivedHero]}>
           {(view === 'confirm' || view === 'pending') && <View style={styles.portraitPair}>
             <Portrait person="ali" size={80} /><Icon name="heart" fill="#f64c96" color="#da2777" size={view === 'confirm' ? 48 : 36} /><Portrait person="hamna" size={80} />
@@ -241,7 +241,7 @@ export function SeparationPreview({ entry, navigate }: { entry?: SeparationView;
     </SafeAreaView>
     <Modal transparent visible={!!dialog} animationType="fade" onRequestClose={() => setDialog(undefined)}>
       <View style={styles.backdrop}><View style={[styles.card, styles.modal]} accessibilityViewIsModal>
-        <Text accessibilityRole="header" style={styles.label}>{dialog === 'report' ? 'Report an issue' : dialog === 'block' ? state.blocked ? 'Unblock Hamna Khan?' : 'Block Hamna Khan?' : 'Contact support'}</Text>
+        <Text accessibilityRole="header" style={styles.label}>{dialog === 'report' ? 'Report an issue' : dialog === 'block' ? state.blocked ? 'Unblock Aqsa Zargham?' : 'Block Aqsa Zargham?' : 'Contact support'}</Text>
         {dialog === 'report' && <>
           <Text style={styles.body}>Describe the issue for this preview.</Text>
           <View style={styles.field}><TextInput accessibilityLabel="Report details" value={note} onChangeText={setNote} placeholder="Write a short description" placeholderTextColor={muted} maxLength={400} style={styles.input} /></View>

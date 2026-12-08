@@ -307,7 +307,7 @@ export function VerificationPreview({ entry, navigate }: { entry?: ViewName; nav
           </View>
         </>}
         {view === 'profile' && <>
-          <View style={styles.profile}><Avatar source={portraits.ali} size={76} status={outcome === 'approved' ? 'verified' : undefined} /><Text accessibilityRole="header" style={styles.heroTitle}>Ali Khan</Text><Text style={styles.body}>@ali_khan786</Text></View>
+          <View style={styles.profile}><Avatar source={portraits.ali} size={76} status={outcome === 'approved' ? 'verified' : undefined} /><Text accessibilityRole="header" style={styles.heroTitle}>Zargham Babar</Text><Text style={styles.body}>@zargham_babar</Text></View>
           <View style={styles.card}><Row heading="KYC Verification" text={outcome ? states[outcome].heading : 'Verify your identity'} icon="shield" onPress={() => go(outcome ?? 'overview')} /></View>
           <View style={styles.actions}><Button label="Preview verification outcomes" secondary onPress={() => setDialog('support')} /></View>
         </>}

@@ -13,10 +13,12 @@ const purple = '#5c2bd7';
 const ink = '#18152b';
 const muted = '#53505d';
 const contacts = {
-  partner: { name: 'Hamna Khan', title: 'Ali & Hamna', username: '@hamna786', photo: portraits.hamna, latest: 'See you at 8? 💜', unread: 1 },
-  ayesha: { name: 'Ayesha Khan', title: 'Ayesha Khan', username: '@ayesha_k', photo: portraits.ayesha, latest: 'Thanks for letting me know.', unread: 2 },
-  usman: { name: 'Usman Ali', title: 'Usman Ali', username: '@usmanali', photo: portraits.usman, latest: 'See you tomorrow.', unread: 0 },
-  sara: { name: 'Sara Malik', title: 'Sara Malik', username: '@saramalik', photo: portraits.sara, latest: 'That sounds great.', unread: 0 },
+  partner: { name: 'Aqsa Zargham', title: 'Zargham & Aqsa', username: '@aqsa_zargham', photo: portraits.hamna, latest: 'See you at 8? 💜', unread: 1 },
+  ayesha: { name: 'Aleeza Iqbal', title: 'Aleeza Iqbal', username: '@aleeza_iqbal', photo: portraits.ayesha, latest: 'Thanks for letting me know.', unread: 2 },
+  usman: { name: 'Wajahat Ur Rehman', title: 'Wajahat Ur Rehman', username: '@wajahat_ur_rehman', photo: portraits.usman, latest: 'See you tomorrow.', unread: 0 },
+  mudassir: { name: 'Mudassir', title: 'Mudassir', username: '@mudassir', photo: portraits.mudassir, latest: 'See you soon.', unread: 0 },
+  namra: { name: 'Namra', title: 'Namra', username: '@namra', photo: portraits.namra, latest: 'Thanks for the update.', unread: 0 },
+  sara: { name: 'Huzaifa', title: 'Huzaifa', username: '@huzaifa', photo: portraits.sara, latest: 'That sounds great.', unread: 0 },
 };
 type ContactId = keyof typeof contacts;
 type ViewName = 'inbox' | 'contacts' | 'new' | 'thread' | 'share' | 'photo' | 'record' | 'review' | 'info' | 'system' | 'shared';
@@ -35,10 +37,12 @@ const initialMessages: Record<ContactId, Message[]> = {
   ],
   ayesha: [
     { id: 'a1', text: 'Are you both joining tomorrow?', time: '4:17 PM' },
-    { id: 'a2', text: 'Hamna and I will be there.', time: '4:20 PM', mine: true },
+    { id: 'a2', text: 'Aqsa and I will be there.', time: '4:20 PM', mine: true },
     { id: 'a3', text: 'Thanks for letting me know.', time: '4:23 PM' },
   ],
   usman: [{ id: 'u1', text: 'See you tomorrow.', time: '9:14 PM' }],
+  mudassir: [{ id: 'm1', text: contacts.mudassir.latest, time: '6:30 PM' }],
+  namra: [{ id: 'n1', text: contacts.namra.latest, time: '7:15 PM' }],
   sara: [{ id: 's1', text: 'That sounds great.', time: '8:22 PM' }],
 };
 const base: Route = { view: 'inbox', contact: 'partner', filter: 'All', query: '', offline: false, archived: false, from: 'inbox' };
@@ -413,7 +417,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
             {view === 'inbox' && filter === 'Archived' && <>
               <Hero icon="archive" title="Archived conversations" subtitle="Find and manage chats you’ve archived." />
               <View style={style.card}>
-                <ChatRow id="partner" title="Ali & Hamna" subtitle="Past partnership conversation" tag="Archived" onPress={() => openThread('partner', true)} />
+                <ChatRow id="partner" title="Zargham & Aqsa" subtitle="Past partnership conversation" tag="Archived" onPress={() => openThread('partner', true)} />
                 {ids.filter(id => archives[id]).map(id => (
                   <ChatRow key={id} id={id} title={contacts[id].title} subtitle={contacts[id].latest} tag="Archived" divided onPress={() => openThread(id)} />
                 ))}
@@ -504,7 +508,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
             {view === 'system' && <>
               <Hero icon="megaphone" title="System updates" subtitle={'Verification and partnership updates appear\nhere.'} />
               <View style={[style.status, style.green]}><Icon name="shield" color="#1d6948" size={23} /><View style={style.rowCopy}><Text style={[style.label, style.greenText]}>Identity review complete</Text><Text style={[style.body, style.greenText]}>Your identity verification was approved.</Text></View></View>
-              <View style={style.status}><Icon name="heart" color={purple} size={23} /><View style={style.rowCopy}><Text style={[style.label, style.purple]}>Partnership is active</Text><Text style={[style.body, style.purple]}>You and Hamna have a verified partnership.</Text></View></View>
+              <View style={style.status}><Icon name="heart" color={purple} size={23} /><View style={style.rowCopy}><Text style={[style.label, style.purple]}>Partnership is active</Text><Text style={[style.body, style.purple]}>You and Aqsa have a verified partnership.</Text></View></View>
             </>}
           </ScrollView>
           {isThread && !archived && <View style={style.composerWrap}><View style={style.composer}>
