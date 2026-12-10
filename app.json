@@ -18,7 +18,8 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "name": "Linksay"
+      "name": "Jaanify",
+      "favicon": "./public/jaanify/logo.png"
     }
   }
 }

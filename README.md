@@ -1,6 +1,6 @@
-# Linksay
+# Jaanify web preview
 
-Expo and TypeScript workspace for reviewing Linksay designs on the web and building the approved interface for Android and iOS. The current preview includes welcome, sign-up, sign-in, and the related email verification and password reset states. Validation runs locally. Use code `123456` to preview email verification. After requesting a reset, select **Open demo reset link** to preview choosing a new password. The forms do not create accounts, send email, or authenticate users.
+The Expo and TypeScript workspace serves the Jaanify web redesign and the existing Linksay native preview. The [editable Figma file](https://www.figma.com/design/wN3SWTArXw22aWsa2tghWg) contains the mobile reference screens. The web preview uses fictitious in-memory data for messaging, call history, profile, pairing, membership, and verification.
 
 ## Master development plan
 
@@ -17,7 +17,7 @@ npm run typecheck
 npm run build
 ```
 
-Open `/` for Home and the inner app preview, `/notifications` for Notifications, or `/more` for More. Use `/signup` for the separate authentication preview, or go directly to `/signup#sign-up` or `/signup#sign-in`. The inner pages use sample data. The last command produces the static preview in `dist/`. The connected Vercel project deploys from `main`. The root `vercel.json` defines the install, typecheck, and export commands. Use fictitious users and sample data in design previews.
+Open `/` or `/chats` for the sample inbox and call history. The main navigation opens `/partner` and `/profile`. Direct routes include `/signup`, `/notifications`, `/verification`, and `/separation`. The web build exports to `dist/`. Vercel uses the root `vercel.json` for build settings and direct route rewrites.
 
 ## Android and iOS
 

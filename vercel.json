@@ -36,6 +36,14 @@
     {
       "source": "/settings",
       "destination": "/index.html"
+    },
+    {
+      "source": "/profile",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/conversation",
+      "destination": "/index.html"
     }
   ]
 }
