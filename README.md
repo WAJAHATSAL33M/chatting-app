@@ -17,7 +17,7 @@ npm run typecheck
 npm run build
 ```
 
-Open `/` or `/chats` for the sample inbox and call history. The main navigation opens `/partner` and `/profile`. Direct routes include `/signup`, `/notifications`, `/verification`, and `/separation`. The web build exports to `dist/`. Vercel uses the root `vercel.json` for build settings and direct route rewrites.
+Open `/` or `/chats` for the sample inbox and `/calls` for call history. The main navigation opens `/partner` and `/profile`. Direct routes include `/signup`, `/notifications`, `/verification`, and `/separation`. The web build exports to `dist/`. Vercel uses the root `vercel.json` for build settings and direct route rewrites.
 
 ## Android and iOS
 

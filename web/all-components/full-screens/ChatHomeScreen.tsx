@@ -36,6 +36,7 @@ export interface ChatContact {
 }
 
 interface ChatHomeScreenProps {
+  view: "chats" | "calls";
   unreadNotifications?: boolean;
   onNavigateNotifications?: () => void;
   onNavigateProfile?: () => void;
@@ -242,13 +243,13 @@ const callHistory: CallRecord[] = [
 ];
 
 export function ChatHomeScreen({
+  view,
   unreadNotifications,
   onNavigateNotifications,
   onNavigateProfile,
   onNavigatePartner,
   onOpenChat,
 }: ChatHomeScreenProps) {
-  const [activeTab, setActiveTab] = useState("chats");
   const [isScrolling, setIsScrolling] = useState(false);
   const [callFilter, setCallFilter] = useState<CallFilter>("all");
   const [callSearch, setCallSearch] = useState("");
@@ -300,7 +301,7 @@ export function ChatHomeScreen({
 
     const matchesSearch = call.name
       .toLowerCase()
-      .includes(callSearch.toLowerCase());
+      .includes(callSearch.trim().toLowerCase());
 
     return matchesFilter && matchesSearch;
   });
@@ -370,17 +371,7 @@ export function ChatHomeScreen({
       {/* MAIN CONTENT */}
       <main className="flex-1 w-full max-w-[900px] mx-auto px-4 md:px-8 pb-2 flex flex-col min-h-0 z-10">
 
-        <div aria-label="Chat views" className="flex shrink-0 gap-2 pb-3 z-10">
-        {(["chats", "calls"] as const).map((tab) => (
-          <button key={tab} type="button" aria-pressed={activeTab === tab}
-            onClick={() => setActiveTab(tab)}
-            className="rounded-full border border-pink-100 bg-white px-4 py-2 text-sm font-bold capitalize text-gray-700 aria-pressed:bg-pink-100 aria-pressed:text-pink-800">
-            {tab}
-          </button>
-        ))}
-      </div>
-
-        {activeTab === "chats" ? (
+        {view === "chats" ? (
           <>
             {/* VERIFIED COUPLE */}
             <div
@@ -570,10 +561,10 @@ export function ChatHomeScreen({
               )}
             </div>
           </>
-        ) : activeTab === "calls" ? (
+        ) : (
           <>
             {/* CALLS HEADING */}
-            <div className="flex items-center justify-between mt-1 mb-4 shrink-0">
+            <div className="flex items-center justify-between mb-3 shrink-0">
               <div>
                 <h2 className="text-2xl font-black text-gray-900">Calls</h2>
                 <p className="text-sm text-gray-500 mt-1">
@@ -582,9 +573,13 @@ export function ChatHomeScreen({
               </div>
 
               <button
-                onClick={() => setShowCallSearch((previous) => !previous)}
+                onClick={() => {
+                  if (showCallSearch) setCallSearch("");
+                  setShowCallSearch(!showCallSearch);
+                }}
                 className="h-11 w-11 rounded-full bg-white border border-pink-100 text-[#E00078] flex items-center justify-center shadow-sm"
-                aria-label="Search calls"
+                aria-label={showCallSearch ? "Close call search" : "Search calls"}
+                aria-expanded={showCallSearch}
               >
                 {showCallSearch ? <X size={20} /> : <Search size={20} />}
               </button>
@@ -598,11 +593,12 @@ export function ChatHomeScreen({
                   value={callSearch}
                   onChange={(event) => setCallSearch(event.target.value)}
                   placeholder="Search contacts..."
-                  className="flex-1 outline-none bg-transparent text-sm py-1"
+                  aria-label="Search call history"
+                  className="min-w-0 flex-1 outline-none bg-transparent text-sm py-1"
                   autoFocus
                 />
                 {callSearch && (
-                  <button onClick={() => setCallSearch("")}>
+                  <button aria-label="Clear call search" onClick={() => setCallSearch("")}>
                     <X size={16} className="text-gray-400" />
                   </button>
                 )}
@@ -610,7 +606,7 @@ export function ChatHomeScreen({
             )}
 
             {/* CALL FILTERS */}
-            <div className="flex gap-2 overflow-x-auto pb-3 shrink-0">
+            <div role="group" aria-label="Call type" className="grid grid-cols-4 gap-1.5 pb-3 shrink-0">
               {[
                 { id: "all", label: "All Calls" },
                 { id: "missed", label: "Missed" },
@@ -620,9 +616,10 @@ export function ChatHomeScreen({
                 <button
                   key={filter.id}
                   onClick={() => setCallFilter(filter.id as CallFilter)}
-                  className={`px-4 py-2 rounded-full text-xs md:text-sm font-bold whitespace-nowrap transition ${
+                  aria-pressed={callFilter === filter.id}
+                  className={`min-h-11 px-1 rounded-full text-[11px] sm:text-sm font-bold whitespace-nowrap transition ${
                     callFilter === filter.id
-                      ? "bg-[#E00078] text-white shadow-md shadow-pink-200"
+                      ? "bg-pink-700 text-white"
                       : "bg-white text-gray-600 border border-pink-100 hover:bg-pink-50"
                   }`}
                 >
@@ -634,7 +631,7 @@ export function ChatHomeScreen({
             {/* CALL HISTORY LIST */}
             <div className="flex-1 min-h-0 overflow-y-auto space-y-2 pb-3 chat-scroll-idle">
               {filteredCalls.length > 0 ? (
-                filteredCalls.map((call, index) => (
+                filteredCalls.map((call) => (
                   <div
                     key={call.id}
                     className="bg-white border border-pink-100 rounded-2xl p-3 md:p-4 flex items-center gap-3 shadow-[0_3px_14px_rgba(224,0,120,0.035)] hover:border-pink-200 transition"
@@ -704,8 +701,8 @@ export function ChatHomeScreen({
 
                     <button
                       onClick={() => startCallPreview(call)}
-                      className="h-10 w-10 md:h-11 md:w-11 rounded-full bg-pink-50 hover:bg-pink-100 text-[#E00078] flex items-center justify-center shrink-0 transition"
-                      title={call.media === "video" ? "Video call" : "Audio call"}
+                      className="size-11 rounded-full bg-pink-50 hover:bg-pink-100 text-[#E00078] flex items-center justify-center shrink-0 transition"
+                      aria-label={`Preview ${call.media} call with ${call.name}`}
                     >
                       {call.media === "video" ? (
                         <Video size={20} />
@@ -730,7 +727,7 @@ export function ChatHomeScreen({
               )}
             </div>
           </>
-        ) : null}
+        )}
       </main>
 
       {/* CALL PREVIEW */}

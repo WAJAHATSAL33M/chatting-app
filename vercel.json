@@ -18,6 +18,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/calls",
+      "destination": "/index.html"
+    },
+    {
       "source": "/chats",
       "destination": "/index.html"
     },

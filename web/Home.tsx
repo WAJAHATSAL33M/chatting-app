@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeft, Bell, MessageCircle,
-  Heart,
+  Heart, Phone,
   UserRound,
 } from "lucide-react";
 
@@ -24,6 +24,7 @@ import { SeparationScreen } from "./all-components/full-screens/SeparationScreen
 
 type AppTab =
   | "home"
+  | "calls"
   | "profile"
   | "partner"
   | "chat"
@@ -34,6 +35,7 @@ type AppTab =
 
 const paths: Record<AppTab, string> = {
   home: "/chats",
+  calls: "/calls",
   partner: "/partner",
   profile: "/profile",
   signup: "/signup",
@@ -66,6 +68,11 @@ function BottomNavigation({
       icon: MessageCircle,
     },
     {
+      id: "calls" as AppTab,
+      label: "Calls",
+      icon: Phone,
+    },
+    {
       id: "partner" as AppTab,
       label: "Partner",
       icon: Heart,
@@ -79,7 +86,7 @@ function BottomNavigation({
 
   return (
     <nav aria-label="Main navigation" className="shrink-0 w-full border-t border-pink-100 bg-white pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto flex h-15 max-w-lg items-center justify-around px-5">
+      <div className="mx-auto flex h-15 max-w-lg items-center px-2">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = currentTab === tab.id;
@@ -90,7 +97,7 @@ function BottomNavigation({
               type="button"
               aria-current={active ? "page" : undefined}
               onClick={() => onNavigate(tab.id)}
-              className={`flex min-h-11 min-w-[76px] flex-col items-center justify-center gap-1 transition-colors ${
+              className={`flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 transition-colors ${
                 active
                   ? "text-pink-700"
                   : "text-gray-600 hover:text-pink-700"
@@ -201,8 +208,10 @@ function AppContent() {
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white">
       <div className="min-h-0 flex-1 overflow-hidden">
-        {(currentTab === "home" || currentTab === "chat") && (
+        {(currentTab === "home" || currentTab === "chat" || currentTab === "calls") && (
           <ChatHomeScreen
+            key={currentTab === "calls" ? "calls" : "chats"}
+            view={currentTab === "calls" ? "calls" : "chats"}
             onNavigateProfile={() => setCurrentTab("profile")}
             onNavigatePartner={() => setCurrentTab("partner")}
             onOpenChat={handleOpenChat}
