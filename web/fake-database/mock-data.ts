@@ -4,8 +4,8 @@ import { AppState, User, PartnerLink, Chat } from "../data-structures/app-types"
 const MOCK_USERS: User[] = [
   {
     id: "u1",
-    fullName: "Ahmed Raza",
-    username: "ahmed_raza",
+    fullName: "Ali Khan",
+    username: "ali_khan786",
     email: "ahmed@example.com",
     phone: "+923001234567",
     gender: "male",

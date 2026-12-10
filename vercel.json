@@ -38,7 +38,7 @@
       "destination": "/index.html"
     },
     {
-      "source": "/settings",
+      "source": "/settings/:path*",
       "destination": "/index.html"
     },
     {

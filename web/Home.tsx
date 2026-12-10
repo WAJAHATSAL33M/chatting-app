@@ -7,6 +7,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { SettingsScreen } from "./settings/SettingsScreen";
 import { AppProvider, useApp } from "./app-state/AppContext";
 
 import { SignUpScreen } from "./all-components/full-screens/SignUpScreen";
@@ -26,6 +27,7 @@ type AppTab =
   | "home"
   | "calls"
   | "profile"
+  | "settings"
   | "partner"
   | "chat"
   | "separation"
@@ -38,6 +40,7 @@ const paths: Record<AppTab, string> = {
   calls: "/calls",
   partner: "/partner",
   profile: "/profile",
+  settings: "/settings",
   signup: "/signup",
   notifications: "/notifications",
   kyc: "/verification",
@@ -47,11 +50,11 @@ const paths: Record<AppTab, string> = {
 
 function readLocation() {
   const path = window.location.pathname.replace(/\/$/, "") || "/";
-  const tab = path === "/settings" || path === "/more"
+  const tab = path.startsWith("/settings/") ? "settings" : path === "/more"
     ? "profile"
     : (Object.keys(paths) as AppTab[]).find((key) => paths[key] === path) ?? "home";
   const name = new URLSearchParams(window.location.search).get("contact");
-  return { tab, contact: chats.find((item) => item.type !== "system" && (item.username ?? item.name) === name) };
+  return { tab, settingsPath: tab === "settings" ? path.slice("/settings".length) : "", contact: chats.find((item) => item.type !== "system" && (item.username ?? item.name) === name) };
 }
 
 function BottomNavigation({
@@ -135,11 +138,21 @@ function AppContent() {
     const query = contact ? "?contact=" + encodeURIComponent(contact.username ?? contact.name) : "";
     const url = paths[tab] + query;
     if (window.location.pathname + window.location.search !== url) window.history.pushState(null, "", url);
-    setLocation({ tab, contact });
+    setLocation({ tab, contact, settingsPath: "" });
   };
 
   if (!state.currentUserId || currentTab === "signup") {
     return <SignUpScreen onComplete={() => setCurrentTab("home")} />;
+  }
+
+  const openSettings = (path = "") => {
+    const url = path ? "/settings/" + path : "/settings";
+    if (window.location.pathname !== url) window.history.pushState(null, "", url);
+    setLocation({ tab: "settings", settingsPath: path, contact: undefined });
+  };
+
+  if (currentTab === "settings") {
+    return <SettingsScreen path={location.settingsPath} navigate={openSettings} onBack={() => setCurrentTab("profile")} />;
   }
 
   const handleOpenChat = (contact: ChatContact) => {
@@ -229,6 +242,7 @@ function AppContent() {
 
         {currentTab === "profile" && (
           <ProfileScreen
+            onOpenSettings={openSettings}
             onBack={() => setCurrentTab("home")}
             onNavigateSeparation={() => setCurrentTab("separation")}
             onNavigateKyc={() => setCurrentTab("kyc")}

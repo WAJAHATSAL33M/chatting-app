@@ -1,0 +1,28 @@
+[
+  {"id":"account","title":"Account Settings","description":"Personal information and account access","groups":[
+    {"title":"Personal information","items":[["personal","Edit Personal Information","form"],["email","Change Email Address","form"],["phone","Change Phone Number","form"],["password","Change Password","service"]]},
+    {"title":"Account actions","items":[["deactivate","Deactivate Account","confirm"],["delete","Delete Account","confirm"]]}
+  ]},
+  {"id":"privacy","title":"Privacy & Security","description":"Visibility, messaging, and sign-in security","groups":[
+    {"title":"Audience","items":[["visibility","Profile Visibility","choice","Everyone","Contacts","Partner only"],["photos","Who Can See My Photos?","choice","Contacts","Partner only","Only me"],["messages","Who Can Message Me?","choice","Contacts","Everyone","Partner only"]]},
+    {"title":"Activity","items":[["online","Online Status","toggle"],["last-seen","Last Seen","toggle"],["receipts","Read Receipts","toggle"]]},
+    {"title":"Security","items":[["2fa","Two-Factor Authentication","service"],["sessions","Login Devices & Sessions","service"],["blocked","Blocked Users","service"]]}
+  ]},
+  {"id":"notifications","title":"Notification Settings","description":"Choose which updates you receive","groups":[
+    {"title":"Delivery","items":[["push","Push Notifications","toggle"],["email-alerts","Email Notifications","toggle"]]},
+    {"title":"Categories","items":[["chat-alerts","Chat Notifications","toggle"],["call-alerts","Voice & Video Call Alerts","toggle"],["partner-alerts","Partner Activity","toggle"],["social-alerts","Likes & Comments","toggle"],["billing-alerts","Subscription Reminders","toggle"]]}
+  ]},
+  {"id":"billing","title":"Subscription & Billing","description":"Plans, payments, and invoices","groups":[
+    {"title":"Membership","items":[["plan","Current Plan","plan"],["upgrade","Upgrade Plan","upgrade"],["renew","Renew Subscription","service"],["cancel","Cancel Subscription","confirm"]]},
+    {"title":"Billing records","items":[["payments","Payment History","service"],["invoices","Invoices","service"]]}
+  ]},
+  {"id":"preferences","title":"App Preferences","description":"Appearance, language, and media","groups":[
+    {"title":"Display","items":[["language","Language","choice","English","Urdu"],["mode","Dark / Light Mode","choice","System","Light","Dark"],["theme","App Theme","choice","Jaanify Pink","Rose","Plum"],["font","Font Size","choice","Default","Small","Large"],["wallpaper","Chat Wallpaper","choice","Blush","Plain","Memories"]]},
+    {"title":"Media","items":[["storage","Data & Storage","storage"],["download","Auto Download Media","choice","Never","Wi-Fi only","Wi-Fi and mobile data"]]},
+    {"title":"Support","items":[["support","Help & Support","help"]]}
+  ]},
+  {"id":"help","title":"Help Center","description":"Answers, support, and policies","groups":[
+    {"title":"Get help","items":[["faq","Frequently Asked Questions","faq"],["contact","Contact Support","support"],["report","Report a Problem","support"],["feedback","Feedback","support"]]},
+    {"title":"Policies","items":[["terms","Terms & Conditions","policy"],["policy","Privacy Policy","policy"]]}
+  ]}
+]
