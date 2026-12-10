@@ -74,8 +74,8 @@ export function SignUpScreen({ onComplete }: { onComplete: () => void }) {
           <div className="mb-2 flex shrink-0 flex-col items-center text-center">
 
             <img
-              src="/jaanify/logo.svg"
-              alt="Jaanify"
+              src="/jaanify/brand-mark.webp"
+              alt=""
               className="jaanify-logo rounded-xl object-cover"
             />
 

@@ -173,7 +173,9 @@ export function InnerPreview({ page, navigate }: { page: Exclude<PreviewPage, 's
 
   const header = isHome ? (
     <>
-      <View style={styles.brandIcon}><Icon name="heart" color={purple} size={48} /></View>
+      <View style={styles.brandIcon}>
+        <Image source={require('./assets/jaanify-icon.png')} style={styles.brandMark} resizeMode="contain" />
+      </View>
       <View style={styles.headerCopy}>
         <Text accessibilityRole="header" style={styles.brand}>Linksay</Text>
         <Text style={styles.small}>Together. Always.</Text>
@@ -310,6 +312,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, minHeight: 0 },
   topGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 140 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 65, paddingHorizontal: 12 },
+  brandMark: { width: 48, height: 48, borderRadius: 12 },
   brandIcon: { width: 84, alignItems: 'flex-start', paddingLeft: 5 },
   headerCopy: { flexShrink: 1, alignItems: 'center', gap: 2 },
   brand: { color: ink, fontFamily: bold, fontSize: 24, lineHeight: 28, letterSpacing: -0.8 },

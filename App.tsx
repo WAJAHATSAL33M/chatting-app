@@ -73,6 +73,10 @@ function Field({ label, icon, error, showPassword, togglePassword, ...input }: F
 }
 
 function HeroIcon({ icon }: { icon: IconName }) {
+  if (icon === 'brand') {
+    return <Image source={require('./assets/jaanify-icon.png')} style={styles.markTile} resizeMode="contain" />;
+  }
+
   return (
     <LinearGradient colors={['#f0e8fa', '#e3d3f7']} style={styles.markTile}>
       <Icon name={icon} color="#5c2bd7" size={30} />

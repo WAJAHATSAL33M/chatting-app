@@ -340,8 +340,8 @@ export function ChatHomeScreen({
       <header className="mx-auto w-full max-w-[900px] flex items-center justify-between px-5 py-3.5 md:px-8 md:py-5 shrink-0 z-20">
         <div className="flex items-center gap-2">
           <img
-            src="/jaanify/logo.svg"
-            alt="Jaanify Logo"
+            src="/jaanify/brand-mark.webp"
+            alt=""
             className="h-10 w-10 md:h-12 md:w-12 object-contain rounded-xl"
           />
 
