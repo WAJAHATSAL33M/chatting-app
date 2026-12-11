@@ -19,10 +19,11 @@ import {
   X,
   PhoneOff,
   ArrowDownLeft,
-  ArrowUpRight,
+  ArrowUpRight, Archive, ArrowLeft,
 } from "lucide-react";
 
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
+import type { ChatPreferences } from "../../chat/ChatPrivacy";
 
 export interface ChatContact {
   name: string;
@@ -36,6 +37,8 @@ export interface ChatContact {
 }
 
 interface ChatHomeScreenProps {
+  preferences: ChatPreferences;
+  chatNotice: string;
   view: "chats" | "calls";
   unreadNotifications?: boolean;
   onNavigateNotifications?: () => void;
@@ -243,6 +246,7 @@ const callHistory: CallRecord[] = [
 ];
 
 export function ChatHomeScreen({
+  preferences, chatNotice,
   view,
   unreadNotifications,
   onNavigateNotifications,
@@ -250,45 +254,32 @@ export function ChatHomeScreen({
   onNavigatePartner,
   onOpenChat,
 }: ChatHomeScreenProps) {
-  const [isScrolling, setIsScrolling] = useState(false);
   const [callFilter, setCallFilter] = useState<CallFilter>("all");
   const [callSearch, setCallSearch] = useState("");
   const [showCallSearch, setShowCallSearch] = useState(false);
   const [selectedCall, setSelectedCall] = useState<CallRecord | null>(null);
   const [chatSearch, setChatSearch] = useState("");
-
-  const scrollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleScroll = () => {
-    setIsScrolling(true);
-
-    if (scrollTimeout.current) {
-      clearTimeout(scrollTimeout.current);
-    }
-
-    scrollTimeout.current = setTimeout(() => {
-      setIsScrolling(false);
-    }, 700);
+  const [folder, setFolder] = useState<"inbox" | "archived" | "locked">("inbox");
+  const archivedCount = Object.values(preferences).filter((item) => item.archived && !item.lock).length;
+  const lockedCount = Object.values(preferences).filter((item) => item.lock).length;
+  const openFolder = (next: typeof folder) => {
+    setFolder(next);
+    setChatSearch("");
   };
-
-  useEffect(() => {
-    return () => {
-      if (scrollTimeout.current) {
-        clearTimeout(scrollTimeout.current);
-      }
-    };
-  }, []);
 
   const aliOnline = true;
   const hamnaOnline = true;
 
   const filteredChats = chats.filter((chat) => {
+    const entry = preferences[chat.username ?? chat.name];
+    const location = entry?.lock ? "locked" : entry?.archived ? "archived" : "inbox";
+    if (location !== folder) return false;
     const query = chatSearch.trim().replace(/^@/, "").toLowerCase();
     if (!query) return true;
     return (
       chat.name.toLowerCase().includes(query) ||
       (chat.username ?? "").toLowerCase().includes(query) ||
-      chat.message.toLowerCase().includes(query)
+      (folder !== "locked" && chat.message.toLowerCase().includes(query))
     );
   });
 
@@ -455,12 +446,29 @@ export function ChatHomeScreen({
               </div>
             </div>
 
+            {chatNotice && <p role="status" className="mb-2 px-1 text-xs text-gray-700">{chatNotice}</p>}
+            {folder === "inbox" ? (
+              <div className="mb-2 flex shrink-0 gap-2">
+                <button type="button" onClick={() => openFolder("archived")}
+                  className="flex min-h-11 items-center gap-2 rounded-xl border border-pink-100 bg-white px-3 text-sm font-semibold">
+                  <Archive size={16} className="text-pink-700" /> Archived {archivedCount > 0 && <span>{archivedCount}</span>}
+                </button>
+                <button type="button" onClick={() => openFolder("locked")}
+                  className="flex min-h-11 items-center gap-2 rounded-xl border border-pink-100 bg-white px-3 text-sm font-semibold">
+                  <Lock size={16} className="text-pink-700" /> Locked chats {lockedCount > 0 && <span>{lockedCount}</span>}
+                </button>
+              </div>
+            ) : (
+              <div className="mb-2 flex shrink-0 items-center gap-2">
+                <button type="button" aria-label="Back to inbox" onClick={() => openFolder("inbox")}
+                  className="grid size-11 place-items-center rounded-full bg-white text-pink-700"><ArrowLeft size={18} /></button>
+                <h2 className="text-base font-bold">{folder === "archived" ? "Archived chats" : "Locked chats"}</h2>
+              </div>
+            )}
+
             {/* CHAT LIST */}
             <div
-              onScroll={handleScroll}
-              className={`flex-1 overflow-y-auto min-h-0 space-y-2 pb-3 pr-1 overscroll-contain ${
-                isScrolling ? "chat-scroll-active" : "chat-scroll-idle"
-              }`}
+              className="flex-1 overflow-y-auto min-h-0 space-y-2 pb-3 pr-1 overscroll-contain chat-scroll-idle"
             >
               {filteredChats.length > 0 ? filteredChats.map((chat) => (
                 <div
@@ -532,9 +540,9 @@ export function ChatHomeScreen({
 
                     <div className="flex justify-between items-center gap-2">
                       <p className="text-xs md:text-sm text-gray-500 truncate">
-                        {chat.message}
+                        {folder === "locked" ? "PIN required" : chat.message}
                       </p>
-                      {chat.unread > 0 && (
+                      {folder !== "locked" && chat.unread > 0 && (
                         <span
                           className={`text-[10px] md:text-xs font-bold h-6 w-6 md:h-7 md:w-7 flex items-center justify-center rounded-full shrink-0 ${
                             chat.type === "partner"

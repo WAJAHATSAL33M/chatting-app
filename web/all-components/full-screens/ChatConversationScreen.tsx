@@ -8,7 +8,7 @@ import {
   Camera, Mic, Send, Smile, X, Play, Pause, Check, CheckCheck,
   Reply, Forward, Trash2, Copy, Plus, Heart, Download, PhoneOff,
   Volume2, VideoOff, ShieldCheck, Search, Ban, Flag, Lock, Unlock,
-  Paperclip, Clock, Music2, ChevronDown
+  Paperclip, Clock, Music2, ChevronDown, Archive, ArchiveRestore
 } from "lucide-react";
 
 interface Contact {
@@ -22,12 +22,18 @@ interface Contact {
 interface ChatConversationScreenProps {
   contact: Contact;
   onBack: () => void;
+  archived: boolean;
+  locked: boolean;
+  initialHistory?: Message[];
+  onHistoryChange: (messages: Message[]) => void;
+  onArchive: () => boolean;
+  onLock: () => boolean;
 }
 
 type MessageType = "text" | "image" | "video" | "file" | "voice";
 type MessageStatus = "sent" | "delivered" | "seen";
 
-interface Message {
+export interface Message {
   id: number;
   text?: string;
   type: MessageType;
@@ -60,9 +66,9 @@ const QUICK_REACTIONS = ["❤️", "😂", "👍", "😍", "😮", "😢"];
 
 export function ChatConversationScreen({
   contact,
-  onBack,
+  onBack, archived, locked, initialHistory, onHistoryChange, onArchive, onLock,
 }: ChatConversationScreenProps) {
-  const [messages, setMessages] = useState<Message[]>([
+  const [messages, setMessages] = useState<Message[]>(() => initialHistory ?? [
     {
       id: 1,
       text: "Hey! How are you? 😊",
@@ -86,6 +92,10 @@ export function ChatConversationScreen({
       outgoing: false,
     },
   ]);
+
+  const historyWriter = useRef(onHistoryChange);
+  useEffect(() => { historyWriter.current(messages); }, [messages]);
+  const [chatActionError, setChatActionError] = useState("");
 
   const [messageText, setMessageText] = useState("");
   const [showAttachments, setShowAttachments] = useState(false);
@@ -162,7 +172,6 @@ export function ChatConversationScreen({
   const analyserRef = useRef<AnalyserNode | null>(null);
   const waveformFrameRef = useRef<number | null>(null);
   const messageStatusTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const voiceObjectUrlsRef = useRef<string[]>([]);
 
   const getTime = () =>
     new Date().toLocaleTimeString([], {
@@ -258,7 +267,6 @@ export function ChatConversationScreen({
       }
 
       messageStatusTimersRef.current.forEach(clearTimeout);
-      voiceObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);
 
@@ -445,7 +453,6 @@ export function ChatConversationScreen({
           });
 
           const audioUrl = URL.createObjectURL(audioBlob);
-          voiceObjectUrlsRef.current.push(audioUrl);
 
           const newMessage: Message = {
             id: Date.now(),
@@ -653,6 +660,13 @@ export function ChatConversationScreen({
 
   const handleHeaderMenu = (item: string) => {
     setShowMenu(false);
+
+    if (item === "Archive chat" || item === "Unarchive chat") {
+      if (!onArchive()) setChatActionError("Couldn’t save this change in your browser.");
+    }
+    if (item === "Lock chat" || item === "Remove chat lock") {
+      if (!onLock()) setChatActionError("Couldn’t save this change in your browser.");
+    }
 
     if (item === "Contact info") setShowContactInfo(true);
     if (item === "Search messages") setSearchMode(true);
@@ -994,6 +1008,8 @@ export function ChatConversationScreen({
                 {[
                   { label: "Contact info", icon: <ShieldCheck size={18} /> },
                   { label: "Search messages", icon: <Search size={18} /> },
+                  { label: archived ? "Unarchive chat" : "Archive chat", icon: archived ? <ArchiveRestore size={18} /> : <Archive size={18} /> },
+                  { label: locked ? "Remove chat lock" : "Lock chat", icon: locked ? <Unlock size={18} /> : <Lock size={18} /> },
                   { label: "Clear chat", icon: <Trash2 size={18} /> },
                   {
                     label: isMuted ? "Unmute notifications" : "Mute notifications",
@@ -1019,6 +1035,7 @@ export function ChatConversationScreen({
         </div>
       </header>
 
+      {chatActionError && <p role="alert" className="bg-white px-4 py-2 text-sm text-rose-700">{chatActionError}</p>}
       {searchMode && (
         <div role="search" aria-label="Search this conversation" className="flex h-11 shrink-0 items-center gap-2 bg-white pl-3 pr-1">
           <Search size={17} aria-hidden="true" className="shrink-0 text-gray-500" />

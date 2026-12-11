@@ -19,7 +19,10 @@ import {
   type ChatContact,
 } from "./all-components/full-screens/ChatHomeScreen";
 
+import { ChatPinScreen, readChatPreferences } from "./chat/ChatPrivacy";
+import type { ChatPreferences } from "./chat/ChatPrivacy";
 import { ChatConversationScreen } from "./all-components/full-screens/ChatConversationScreen";
+import type { Message } from "./all-components/full-screens/ChatConversationScreen";
 import { ProfileScreen } from "./all-components/full-screens/ProfileScreen";
 import { SeparationScreen } from "./all-components/full-screens/SeparationScreen";
 
@@ -128,13 +131,37 @@ function AppContent() {
   const { tab: currentTab, contact: selectedContact } = location;
   const [unread, setUnread] = useState(true);
 
+  const account = state.users.find((user) => user.id === state.currentUserId)?.email ?? "preview";
+  const storageKey = "jaanify-chat-preferences:" + account;
+  const [savedChats, setSavedChats] = useState(() => ({ key: storageKey, items: readChatPreferences(storageKey) }));
+  const preferences = savedChats.key === storageKey ? savedChats.items : readChatPreferences(storageKey);
+  const [pinSetup, setPinSetup] = useState(false);
+  const [unlockedChat, setUnlockedChat] = useState("");
+  const [histories, setHistories] = useState<Record<string, Message[]>>({});
+  const [chatNotice, setChatNotice] = useState("");
+
+  const saveChat = (id: string, updated: ChatPreferences[string]) => {
+    const items = { ...preferences, [id]: updated };
+    try { localStorage.setItem(storageKey, JSON.stringify(items)); }
+    catch { return false; }
+    setSavedChats({ key: storageKey, items });
+    return true;
+  };
+
   useEffect(() => {
-    const onHistory = () => setLocation(readLocation());
+    const onHistory = () => {
+      setUnlockedChat("");
+      setPinSetup(false);
+      setLocation(readLocation());
+    };
     window.addEventListener("popstate", onHistory);
     return () => window.removeEventListener("popstate", onHistory);
   }, []);
 
   const setCurrentTab = (tab: AppTab, contact?: ChatContact) => {
+    setUnlockedChat("");
+    setPinSetup(false);
+    setChatNotice("");
     const query = contact ? "?contact=" + encodeURIComponent(contact.username ?? contact.name) : "";
     const url = paths[tab] + query;
     if (window.location.pathname + window.location.search !== url) window.history.pushState(null, "", url);
@@ -210,12 +237,36 @@ function AppContent() {
   }
 
   if (currentTab === "chat" && selectedContact) {
-    return (
-      <ChatConversationScreen
-        contact={selectedContact}
-        onBack={handleBackToHome}
-      />
-    );
+    const id = selectedContact.username ?? selectedContact.name;
+    const historyKey = account + ":" + id;
+    const entry = preferences[id] ?? {};
+    if (pinSetup || (entry.lock && unlockedChat !== historyKey)) {
+      return <ChatPinScreen key={historyKey + (pinSetup ? ":setup" : ":unlock")}
+        lock={pinSetup ? undefined : entry.lock}
+        onBack={pinSetup ? () => setPinSetup(false) : handleBackToHome}
+        onUnlock={() => setUnlockedChat(historyKey)}
+        onSave={(lock) => {
+          if (!saveChat(id, { ...entry, lock })) return false;
+          handleBackToHome();
+          setChatNotice("Chat moved to Locked chats.");
+          return true;
+        }} />;
+    }
+    return <ChatConversationScreen key={historyKey}
+      contact={selectedContact} onBack={handleBackToHome}
+      archived={Boolean(entry.archived)} locked={Boolean(entry.lock)}
+      initialHistory={histories[historyKey]}
+      onHistoryChange={(messages) => setHistories((previous) => ({ ...previous, [historyKey]: messages }))}
+      onArchive={() => {
+        if (!saveChat(id, { ...entry, archived: !entry.archived })) return false;
+        handleBackToHome();
+        setChatNotice(entry.archived ? "Chat moved to inbox." : "Chat moved to Archived chats.");
+        return true;
+      }}
+      onLock={() => {
+        if (!entry.lock) { setPinSetup(true); return true; }
+        return saveChat(id, { ...entry, lock: undefined });
+      }} />;
   }
 
   return (
@@ -228,6 +279,8 @@ function AppContent() {
             onNavigateProfile={() => setCurrentTab("profile")}
             onNavigatePartner={() => setCurrentTab("partner")}
             onOpenChat={handleOpenChat}
+            preferences={preferences}
+            chatNotice={chatNotice}
             unreadNotifications={unread}
             onNavigateNotifications={() => { setUnread(false); setCurrentTab("notifications"); }}
           />
