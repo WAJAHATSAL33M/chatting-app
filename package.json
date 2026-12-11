@@ -18,6 +18,7 @@
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo/metro-runtime": "~55.0.0",
     "@tailwindcss/postcss": "^4.3.5",
+    "emojibase-data": "^18.0.0",
     "expo": "~55.0.32",
     "expo-font": "~55.0.0",
     "expo-linear-gradient": "~55.0.18",

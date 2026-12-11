@@ -2,6 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import emojiData from "emojibase-data/en/compact.json";
 import {
   ArrowLeft, Phone, Video, MoreVertical, Image as ImageIcon, FileText,
   Camera, Mic, Send, Smile, X, Play, Pause, Check, CheckCheck,
@@ -41,30 +42,19 @@ interface Message {
   duration?: number;
 }
 
-const EMOJI_CATEGORIES: Record<string, string[]> = {
-  Recent: ["❤️", "😂", "👍", "🥰", "😊", "🔥", "😍", "😘"],
-  Smileys: [
-    "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "🥲", "😊",
-    "😇", "🙂", "🙃", "😉", "😍", "🥰", "😘", "😗", "😋", "😛",
-    "🤔", "🤗", "🤩", "😎", "🥳", "😭", "😢", "😡", "🤯", "😴"
-  ],
-  Hearts: [
-    "❤️", "🩷", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍", "🤎",
-    "💔", "❣️", "💕", "💞", "💓", "💗", "💖", "💘", "💝", "💟"
-  ],
-  Animals: [
-    "🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯",
-    "🦁", "🐮", "🐷", "🐸", "🐵", "🐔", "🐧", "🐦", "🦋", "🐢"
-  ],
-  Food: [
-    "🍎", "🍊", "🍋", "🍉", "🍇", "🍓", "🍒", "🍑", "🥭", "🍍",
-    "🥑", "🍕", "🍔", "🍟", "🌮", "🍿", "🍩", "🍪", "🎂", "☕"
-  ],
-  Objects: [
-    "🎁", "🎈", "🎉", "🎊", "💎", "💍", "📱", "💻", "📷", "🎧",
-    "🎵", "🎶", "⚽", "🏆", "🚀", "✨", "⭐", "🌙", "☀️", "🔥"
-  ]
-};
+const EMOJI_CATEGORIES = ["Smileys", "People", "Components", "Animals", "Food", "Travel", "Activities", "Objects", "Symbols", "Flags"];
+const EMOJI_PAGE_SIZE = 120;
+const emojiCatalog = emojiData.flatMap((emoji) => {
+  const group = emoji.group;
+  if (group === undefined) return [];
+  return [emoji, ...(emoji.skins ?? [])].map((entry) => ({
+    symbol: entry.unicode,
+    label: entry.label,
+    group,
+    keywords: [entry.label, emoji.label, ...(emoji.tags ?? [])].join(" ").toLowerCase(),
+  }));
+});
+const emojiBySymbol = new Map(emojiCatalog.map((emoji) => [emoji.symbol, emoji]));
 
 const QUICK_REACTIONS = ["❤️", "😂", "👍", "😍", "😮", "😢"];
 
@@ -120,6 +110,27 @@ export function ChatConversationScreen({
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState("Recent");
   const [emojiSearch, setEmojiSearch] = useState("");
+  const [emojiLimit, setEmojiLimit] = useState(EMOJI_PAGE_SIZE);
+  const [keyboardViewport, setKeyboardViewport] = useState<{ height: number; top: number } | null>(null);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const sync = () => {
+      const keyboardOpen = viewport.scale === 1 && window.innerHeight - viewport.height > 70;
+      setKeyboardViewport(keyboardOpen ? { height: viewport.height, top: viewport.offsetTop } : null);
+    };
+    sync();
+    viewport.addEventListener("resize", sync);
+    viewport.addEventListener("scroll", sync);
+    window.addEventListener("resize", sync);
+    return () => {
+      viewport.removeEventListener("resize", sync);
+      viewport.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+    };
+  }, []);
+
   const [recentEmojis, setRecentEmojis] = useState<string[]>(["❤️", "😂", "👍"]);
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
 
@@ -657,13 +668,13 @@ export function ChatConversationScreen({
     ].slice(0, 12));
   };
 
-  const filteredEmojiList = emojiSearch.trim()
-    ? Object.values(EMOJI_CATEGORIES)
-        .flat()
-        .filter((emoji, index, array) => array.indexOf(emoji) === index)
+  const emojiQuery = emojiSearch.trim().toLowerCase();
+  const emojiWords = emojiQuery.split(/\s+/);
+  const filteredEmojiList = !showEmojiPicker ? [] : emojiQuery
+    ? emojiCatalog.filter((emoji) => emoji.symbol.includes(emojiQuery) || emojiWords.every((word) => emoji.keywords.includes(word)))
     : emojiCategory === "Recent"
-      ? recentEmojis
-      : EMOJI_CATEGORIES[emojiCategory] || [];
+      ? recentEmojis.map((symbol) => emojiBySymbol.get(symbol) ?? { symbol, label: symbol })
+      : emojiCatalog.filter((emoji) => EMOJI_CATEGORIES[emoji.group] === emojiCategory);
 
   const closeSearch = () => {
     setSearchMode(false);
@@ -896,7 +907,8 @@ export function ChatConversationScreen({
   );
 
   return (
-    <div className="h-[100dvh] w-full bg-[#FFF5FA] flex flex-col overflow-hidden font-sans relative">
+    <div className="h-[100dvh] w-full bg-[#FFF5FA] flex flex-col overflow-hidden font-sans relative"
+      style={keyboardViewport ? { height: keyboardViewport.height, top: keyboardViewport.top } : undefined}>
 
       {/* HEADER */}
       <header className="h-[76px] shrink-0 bg-white border-b border-pink-100 flex items-center justify-between px-3 md:px-6 z-20 shadow-sm">
@@ -1245,22 +1257,24 @@ export function ChatConversationScreen({
               <Search size={17} className="text-gray-400" />
               <input
                 value={emojiSearch}
-                onChange={(event) => setEmojiSearch(event.target.value)}
+                onChange={(event) => { setEmojiSearch(event.target.value); setEmojiLimit(EMOJI_PAGE_SIZE); }}
+                aria-label="Find an emoji"
                 placeholder="Find an emoji..."
-                className="flex-1 bg-transparent outline-none text-sm"
+                className="conversation-search-input min-w-0 flex-1 bg-transparent text-base"
               />
-              <button onClick={() => setShowEmojiPicker(false)}>
+              <button type="button" aria-label="Close emoji picker" onClick={() => setShowEmojiPicker(false)}>
                 <X size={17} className="text-gray-400" />
               </button>
             </div>
 
             <div className="flex gap-1 overflow-x-auto pb-2">
-              {Object.keys(EMOJI_CATEGORIES).map((category) => (
+              {["Recent", ...EMOJI_CATEGORIES].map((category) => (
                 <button
                   key={category}
                   onClick={() => {
                     setEmojiCategory(category);
                     setEmojiSearch("");
+                    setEmojiLimit(EMOJI_PAGE_SIZE);
                   }}
                   className={`px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap ${
                     emojiCategory === category && !emojiSearch
@@ -1274,22 +1288,23 @@ export function ChatConversationScreen({
             </div>
 
             <div className="grid grid-cols-8 sm:grid-cols-10 gap-1 max-h-36 overflow-y-auto pt-2">
-              {filteredEmojiList.map((emoji, index) => (
-                <button
-                  key={`${emoji}-${index}`}
-                  onClick={() => insertEmoji(emoji)}
-                  className="h-9 rounded-lg hover:bg-pink-50 text-2xl"
-                >
-                  {emoji}
+              {filteredEmojiList.slice(0, emojiLimit).map(({ symbol, label }) => (
+                <button type="button" key={symbol} aria-label={label} title={label}
+                  onClick={() => insertEmoji(symbol)} className="h-9 rounded-lg hover:bg-pink-50 text-2xl">
+                  {symbol}
                 </button>
               ))}
+              {filteredEmojiList.length > emojiLimit && <button type="button"
+                onClick={() => setEmojiLimit((previous) => previous + EMOJI_PAGE_SIZE)}
+                className="col-span-full min-h-9 rounded-lg text-sm font-semibold text-pink-700">Show more emojis</button>}
+              {!filteredEmojiList.length && <p role="status" className="col-span-full py-2 text-sm text-gray-600">No emojis found.</p>}
             </div>
           </div>
         </div>
       )}
 
       {/* MESSAGE COMPOSER */}
-      <footer className="shrink-0 bg-white border-t border-pink-100 px-3 md:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] z-20">
+      <footer className={`shrink-0 bg-white px-3 pt-1 md:px-6 z-20 ${keyboardViewport ? "pb-1" : "pb-[max(0.25rem,env(safe-area-inset-bottom))]"}`}>
         {isRecording ? (
           <div className="max-w-[1000px] mx-auto">
             <div className="flex items-center justify-between gap-3 bg-[#FFF5FA] border border-pink-100 rounded-2xl p-3">
@@ -1373,7 +1388,7 @@ export function ChatConversationScreen({
               {showAttachments ? <X size={23} /> : <Plus size={23} />}
             </button>
 
-            <div className="flex-1 min-w-0 bg-[#FFF5FA] border border-pink-100 rounded-2xl flex items-end px-3 py-2">
+            <div className="flex min-h-12 min-w-0 flex-1 items-center gap-1">
               <button
                 onClick={() => {
                   setShowEmojiPicker((previous) => !previous);
@@ -1389,15 +1404,16 @@ export function ChatConversationScreen({
                 value={messageText}
                 onChange={(event) => setMessageText(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                     event.preventDefault();
                     sendMessage();
                   }
                 }}
+                aria-label="Message"
                 placeholder={isBlocked ? "Contact is blocked" : "Type a message..."}
                 disabled={isBlocked}
                 rows={1}
-                className="flex-1 min-w-0 bg-transparent outline-none resize-none text-base text-gray-800 placeholder:text-gray-400 py-2 max-h-28 disabled:opacity-50"
+                className="conversation-search-input min-w-0 flex-1 resize-none border-0 bg-transparent py-2 text-base text-gray-800 placeholder:text-gray-400 disabled:opacity-50"
               />
             </div>
 
