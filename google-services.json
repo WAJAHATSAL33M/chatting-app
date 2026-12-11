@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "200812045487",
+    "project_id": "jaanify-app-ea4de",
+    "storage_bucket": "jaanify-app-ea4de.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:200812045487:android:1abd0559097500c6e2e05a",
+        "android_client_info": {
+          "package_name": "jannify.apk"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBpzEefvovzN8yoyqcHkr-6RPRfwTGU838"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

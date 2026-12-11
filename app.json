@@ -14,7 +14,7 @@
       "bundleIdentifier": "com.wajahatsaleem.couplechat"
     },
     "android": {
-      "package": "com.wajahatsaleem.couplechat"
+      "package": "jannify.apk"
     },
     "web": {
       "bundler": "metro",
