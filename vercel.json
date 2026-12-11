@@ -6,6 +6,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
       "source": "/signup",
       "destination": "/index.html"
     },
