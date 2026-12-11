@@ -127,7 +127,9 @@ export function ChatConversationScreen({
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [callType, setCallType] = useState<"audio" | "video" | null>(null);
   const [isRecording, setIsRecording] = useState(false);
-  const [isRecordingLocked, setIsRecordingLocked] = useState(false);
+  const [isRecordingPaused, setIsRecordingPaused] = useState(false);
+  const [recordingBusy, setRecordingBusy] = useState(false);
+  const [recordingError, setRecordingError] = useState("");
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [recordingWaveform, setRecordingWaveform] = useState<number[]>(
     Array(38).fill(3)
@@ -192,11 +194,11 @@ export function ChatConversationScreen({
   const menuRef = useRef<HTMLDivElement>(null);
   const messageMenuRef = useRef<HTMLDivElement>(null);
   const recordingStreamRef = useRef<MediaStream | null>(null);
-  const discardRecordingRef = useRef(false);
-  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const recordingStartedAtRef = useRef<number>(0);
-  const recordingPointerRef = useRef<{ id: number; y: number } | null>(null);
-  const recordingLockedRef = useRef(false);
+  const recordingFinishRef = useRef<"send" | "discard" | null>(null);
+  const recordingRequestRef = useRef<symbol | null>(null);
+  const recordingElapsedRef = useRef(0);
+  const recordingStartedAtRef = useRef<number | null>(null);
+  const waveformUpdateRef = useRef<(() => void) | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const waveformFrameRef = useRef<number | null>(null);
@@ -253,51 +255,48 @@ export function ChatConversationScreen({
     };
   }, []);
 
-  useEffect(() => {
-    if (!isRecording) return;
-
-    recordingTimerRef.current = setInterval(() => {
-      setRecordingSeconds(
-        Math.floor((Date.now() - recordingStartedAtRef.current) / 1000)
-      );
-    }, 200);
-
-    return () => {
-      if (recordingTimerRef.current) {
-        clearInterval(recordingTimerRef.current);
-        recordingTimerRef.current = null;
-      }
-    };
-  }, [isRecording]);
+  const recordingElapsed = () => recordingElapsedRef.current +
+    (recordingStartedAtRef.current === null ? 0 : performance.now() - recordingStartedAtRef.current);
 
   useEffect(() => {
+    if (!isRecording || isRecordingPaused || recordingBusy) return;
+    const timer = setInterval(() => {
+      setRecordingSeconds(Math.floor(recordingElapsed() / 1000));
+    }, 150);
+    return () => clearInterval(timer);
+  }, [isRecording, isRecordingPaused, recordingBusy]);
+
+  const stopWaveformAnalysis = useCallback(() => {
+    if (waveformFrameRef.current !== null) cancelAnimationFrame(waveformFrameRef.current);
+    waveformFrameRef.current = null;
+    waveformUpdateRef.current = null;
+    analyserRef.current?.disconnect();
+    analyserRef.current = null;
+    const context = audioContextRef.current;
+    audioContextRef.current = null;
+    if (context && context.state !== "closed") void context.close().catch(() => {});
+  }, []);
+
+  useEffect(() => {
     return () => {
-      if (
-        mediaRecorderRef.current &&
-        mediaRecorderRef.current.state !== "inactive"
-      ) {
-        discardRecordingRef.current = true;
-        mediaRecorderRef.current.stop();
+      recordingRequestRef.current = null;
+      const recorder = mediaRecorderRef.current;
+      mediaRecorderRef.current = null;
+      if (recorder) {
+        recorder.ondataavailable = recorder.onstop = recorder.onerror = recorder.onpause = recorder.onresume = null;
+        if (recorder.state !== "inactive") recorder.stop();
       }
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordingStreamRef.current = null;
+      stopWaveformAnalysis();
 
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.src = "";
       }
-
-      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
-
-      if (waveformFrameRef.current !== null) {
-        cancelAnimationFrame(waveformFrameRef.current);
-      }
-
-      if (audioContextRef.current) {
-        void audioContextRef.current.close();
-      }
-
       messageStatusTimersRef.current.forEach(clearTimeout);
     };
-  }, []);
+  }, [stopWaveformAnalysis]);
 
   const simulateMessageStatus = (id: number) => {
     const deliveredTimer = setTimeout(() => {
@@ -367,20 +366,6 @@ export function ChatConversationScreen({
     setShowAttachments(false);
   };
 
-  const stopWaveformAnalysis = () => {
-    if (waveformFrameRef.current !== null) {
-      cancelAnimationFrame(waveformFrameRef.current);
-      waveformFrameRef.current = null;
-    }
-
-    if (audioContextRef.current) {
-      void audioContextRef.current.close();
-      audioContextRef.current = null;
-    }
-
-    analyserRef.current = null;
-  };
-
   const startWaveformAnalysis = async (stream: MediaStream) => {
     try {
       const AudioContextClass =
@@ -397,6 +382,8 @@ export function ChatConversationScreen({
         await audioContext.resume();
       }
 
+      if (audioContextRef.current !== audioContext) return;
+
       const source = audioContext.createMediaStreamSource(stream);
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 128;
@@ -407,7 +394,7 @@ export function ChatConversationScreen({
       const data = new Uint8Array(analyser.frequencyBinCount);
 
       const updateWaveform = () => {
-        if (!analyserRef.current) return;
+        if (mediaRecorderRef.current?.state !== "recording" || !analyserRef.current) return;
 
         analyserRef.current.getByteFrequencyData(data);
 
@@ -420,164 +407,144 @@ export function ChatConversationScreen({
         waveformFrameRef.current = requestAnimationFrame(updateWaveform);
       };
 
+      waveformUpdateRef.current = updateWaveform;
       updateWaveform();
     } catch {
       // Recording can continue even if live waveform analysis is unavailable.
     }
   };
 
-  const startRecording = async () => {
-    if (isRecording || isBlocked) return;
+  const resetRecording = () => {
+    mediaRecorderRef.current = null;
+    recordingRequestRef.current = null;
+    recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+    recordingStreamRef.current = null;
+    stopWaveformAnalysis();
+    audioChunksRef.current = [];
+    recordingElapsedRef.current = 0;
+    recordingStartedAtRef.current = null;
+    setIsRecording(false);
+    setIsRecordingPaused(false);
+    setRecordingBusy(false);
+    setRecordingSeconds(0);
+    setRecordingWaveform(Array(38).fill(3));
+  };
 
+  const startRecording = async () => {
+    if (recordingRequestRef.current || mediaRecorderRef.current || isBlocked) return;
+    setRecordingError("");
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setRecordingError("Voice recording is unavailable in this browser.");
+      return;
+    }
+
+    const request = Symbol();
+    recordingRequestRef.current = request;
+    setRecordingBusy(true);
     try {
-      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-        alert("Voice recording is not supported in this browser.");
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (recordingRequestRef.current !== request) {
+        stream.getTracks().forEach((track) => track.stop());
         return;
       }
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-      });
-
       recordingStreamRef.current = stream;
 
-      const mimeType = [
-        "audio/webm;codecs=opus",
-        "audio/webm",
-        "audio/mp4",
-      ].find((type) => MediaRecorder.isTypeSupported(type));
-
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
-
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]
+        .find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
       audioChunksRef.current = [];
-      discardRecordingRef.current = false;
-      recordingLockedRef.current = false;
-      recordingStartedAtRef.current = Date.now();
+      recordingFinishRef.current = null;
 
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
-        }
+      recorder.ondataavailable = ({ data }) => {
+        if (mediaRecorderRef.current === recorder && data.size > 0) audioChunksRef.current.push(data);
       };
-
+      recorder.onerror = () => {
+        if (mediaRecorderRef.current !== recorder) return;
+        resetRecording();
+        setRecordingError("Recording stopped unexpectedly. Please try again.");
+      };
+      recorder.onpause = () => {
+        if (mediaRecorderRef.current !== recorder) return;
+        recordingElapsedRef.current = recordingElapsed();
+        recordingStartedAtRef.current = null;
+        setRecordingSeconds(Math.floor(recordingElapsedRef.current / 1000));
+        setIsRecordingPaused(true);
+        setRecordingBusy(false);
+        if (waveformFrameRef.current !== null) cancelAnimationFrame(waveformFrameRef.current);
+        waveformFrameRef.current = null;
+      };
+      recorder.onresume = () => {
+        if (mediaRecorderRef.current !== recorder) return;
+        recordingStartedAtRef.current = performance.now();
+        setIsRecordingPaused(false);
+        setRecordingBusy(false);
+        waveformUpdateRef.current?.();
+      };
       recorder.onstop = () => {
-        const duration = Math.max(
-          1,
-          Math.round((Date.now() - recordingStartedAtRef.current) / 1000)
-        );
-
-        stream.getTracks().forEach((track) => track.stop());
-        recordingStreamRef.current = null;
-        stopWaveformAnalysis();
-
-        if (
-          !discardRecordingRef.current &&
-          audioChunksRef.current.length > 0
-        ) {
-          const audioBlob = new Blob(audioChunksRef.current, {
-            type: recorder.mimeType || "audio/webm",
-          });
-
-          const audioUrl = URL.createObjectURL(audioBlob);
-
-          const newMessage: Message = {
-            id: Date.now(),
-            type: "voice",
-            time: getTime(),
-            outgoing: true,
-            fileUrl: audioUrl,
-            fileName: "Voice message",
-            duration,
-            status: "sent",
-          };
-
-          appendOutgoingMessage(newMessage);
+        if (mediaRecorderRef.current !== recorder) return;
+        if (recordingFinishRef.current === "send") {
+          const chunks = audioChunksRef.current;
+          if (chunks.length && recordingElapsedRef.current > 0) {
+            const blob = new Blob(chunks, { type: recorder.mimeType || chunks[0].type || "audio/webm" });
+            appendOutgoingMessage({
+              id: Date.now(),
+              type: "voice",
+              time: getTime(),
+              outgoing: true,
+              fileUrl: URL.createObjectURL(blob),
+              fileName: "Voice message",
+              duration: Math.max(1, Math.round(recordingElapsedRef.current / 1000)),
+              status: "sent",
+            });
+          } else {
+            setRecordingError("No audio was recorded. Please try again.");
+          }
+        } else if (recordingFinishRef.current === null) {
+          setRecordingError("Recording stopped unexpectedly. Please try again.");
         }
-
-        setIsRecording(false);
-        setIsRecordingLocked(false);
-        recordingLockedRef.current = false;
-        setRecordingSeconds(0);
-        setRecordingWaveform(Array(38).fill(3));
-        recordingPointerRef.current = null;
+        resetRecording();
       };
 
       recorder.start(200);
+      recordingElapsedRef.current = 0;
+      recordingStartedAtRef.current = performance.now();
       setIsRecording(true);
-      setIsRecordingLocked(false);
-      setRecordingSeconds(0);
-
+      setRecordingBusy(false);
+      setShowAttachments(false);
+      setShowEmojiPicker(false);
       void startWaveformAnalysis(stream);
+    } catch (error) {
+      if (recordingRequestRef.current !== request) return;
+      resetRecording();
+      setRecordingError(error instanceof DOMException && error.name === "NotAllowedError"
+        ? "Allow microphone access to record a voice message."
+        : "Couldn’t start the microphone. Please try again.");
+    }
+  };
+
+  const toggleRecordingPause = () => {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder || recorder.state === "inactive") return;
+    setRecordingError("");
+    setRecordingBusy(true);
+    try {
+      if (recorder.state === "recording") recorder.pause();
+      else recorder.resume();
     } catch {
-      alert("Microphone permission is required to record voice messages.");
-      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
-      recordingStreamRef.current = null;
-      setIsRecording(false);
+      setRecordingBusy(false);
+      setRecordingError("Couldn’t change the recording state. Try again or delete the recording.");
     }
   };
 
-  const sendVoiceMessage = () => {
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state !== "inactive"
-    ) {
-      discardRecordingRef.current = false;
-      mediaRecorderRef.current.stop();
-    }
-  };
-
-  const cancelRecording = () => {
-    discardRecordingRef.current = true;
-
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state !== "inactive"
-    ) {
-      mediaRecorderRef.current.stop();
-    } else {
-      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
-      recordingStreamRef.current = null;
-      stopWaveformAnalysis();
-      setIsRecording(false);
-      setIsRecordingLocked(false);
-      setRecordingSeconds(0);
-    }
-  };
-
-  const handleMicPointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    recordingPointerRef.current = {
-      id: event.pointerId,
-      y: event.clientY,
-    };
-    void startRecording();
-  };
-
-  const handleMicPointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (!recordingPointerRef.current || isRecordingLocked) return;
-
-    const distance = recordingPointerRef.current.y - event.clientY;
-
-    if (distance > 75) {
-      recordingLockedRef.current = true;
-      setIsRecordingLocked(true);
-    }
-  };
-
-  const handleMicPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
-    if (
-      recordingPointerRef.current &&
-      recordingPointerRef.current.id === event.pointerId
-    ) {
-      recordingPointerRef.current = null;
-
-      if (!recordingLockedRef.current) {
-        sendVoiceMessage();
-      }
-    }
+  const finishRecording = (send: boolean) => {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder || recorder.state === "inactive") return;
+    recordingFinishRef.current = send ? "send" : "discard";
+    recordingElapsedRef.current = recordingElapsed();
+    recordingStartedAtRef.current = null;
+    setRecordingBusy(true);
+    recorder.stop();
   };
 
   const playVoice = (message: Message) => {
@@ -1376,11 +1343,13 @@ export function ChatConversationScreen({
 
       {/* MESSAGE COMPOSER */}
       <footer className={`shrink-0 bg-white px-3 pt-1 md:px-6 z-20 focus-within:pb-0 ${visibleViewport?.shortened ? "pb-0" : "pb-[env(safe-area-inset-bottom)]"}`}>
+        {recordingError && <p role="alert" className="mx-auto max-w-[1000px] px-1 py-2 text-sm text-rose-700">{recordingError}</p>}
         {isRecording ? (
           <div className="max-w-[1000px] mx-auto">
             <div className="flex items-center justify-between gap-3 bg-[#FFF5FA] border border-pink-100 rounded-2xl p-3">
               <button
-                onClick={cancelRecording}
+                onClick={() => finishRecording(false)}
+                disabled={recordingBusy}
                 className="h-11 w-11 rounded-full bg-white text-red-500 border border-red-100 flex items-center justify-center shrink-0"
                 title="Cancel recording"
               >
@@ -1390,9 +1359,9 @@ export function ChatConversationScreen({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-red-500 animate-pulse" />
+                    <span className={`size-2.5 shrink-0 rounded-full bg-red-500 ${isRecordingPaused ? "" : "animate-pulse"}`} />
                     <span className="text-sm font-bold text-gray-800">
-                      {isRecordingLocked ? "Recording locked" : "Recording voice"}
+                      {isRecordingPaused ? "Recording paused" : "Recording voice"}
                     </span>
                   </div>
                   <span className="text-sm font-bold text-[#E00078] tabular-nums">
@@ -1404,38 +1373,23 @@ export function ChatConversationScreen({
                   {recordingWaveform.map((height, index) => (
                     <span
                       key={index}
-                      className="w-[3px] rounded-full bg-[#E00078] transition-[height] duration-100"
+                      className="w-[3px] rounded-full bg-[#E00078] "
                       style={{ height: `${height}px` }}
                     />
                   ))}
                 </div>
 
-                <p className="text-[11px] font-semibold text-gray-500 mt-1">
-                  {isRecordingLocked
-                    ? "Your recording is locked. Send or delete when ready."
-                    : "Slide up to lock recording"}
-                </p>
               </div>
 
-              {!isRecordingLocked ? (
-                <div className="h-11 w-11 rounded-full bg-white text-[#E00078] border border-pink-200 flex items-center justify-center shrink-0">
-                  <Lock size={20} />
-                </div>
-              ) : (
-                <button
-                  onClick={() => {
-                    recordingLockedRef.current = false;
-                    setIsRecordingLocked(false);
-                  }}
-                  className="h-11 w-11 rounded-full bg-white text-[#E00078] border border-pink-200 flex items-center justify-center shrink-0"
-                  title="Unlock recording"
-                >
-                  <Unlock size={20} />
-                </button>
-              )}
+              <button type="button" onClick={toggleRecordingPause} disabled={recordingBusy}
+                className="h-11 w-11 rounded-full bg-white text-[#E00078] border border-pink-200 flex items-center justify-center shrink-0"
+                aria-label={isRecordingPaused ? "Resume recording" : "Pause recording"}>
+                {isRecordingPaused ? <Play size={20} /> : <Pause size={20} />}
+              </button>
 
               <button
-                onClick={sendVoiceMessage}
+                onClick={() => finishRecording(true)}
+                disabled={recordingBusy}
                 className="h-12 w-12 rounded-full bg-[#E00078] text-white flex items-center justify-center shrink-0 shadow-md shadow-pink-200"
                 title="Send voice message"
               >
@@ -1498,13 +1452,11 @@ export function ChatConversationScreen({
               </button>
             ) : (
               <button
-                onPointerDown={handleMicPointerDown}
-                onPointerMove={handleMicPointerMove}
-                onPointerUp={handleMicPointerUp}
-                onPointerCancel={handleMicPointerUp}
-                disabled={isBlocked}
-                className="h-12 w-12 rounded-full bg-[#E00078] text-white flex items-center justify-center shrink-0 shadow-md shadow-pink-200 disabled:opacity-50 touch-none select-none"
-                title="Hold to record. Slide up to lock."
+                onClick={() => void startRecording()}
+                disabled={isBlocked || recordingBusy}
+                className="h-12 w-12 rounded-full bg-[#E00078] text-white flex items-center justify-center shrink-0 shadow-md shadow-pink-200 disabled:opacity-50 select-none"
+                aria-label="Record voice message"
+                title="Record voice message"
               >
                 <Mic size={22} />
               </button>
