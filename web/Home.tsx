@@ -7,6 +7,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { CoupleSpace } from "../couple/CoupleSpace";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import { AppProvider, useApp } from "./app-state/AppContext";
 
@@ -177,6 +178,10 @@ function AppContent() {
     if (window.location.pathname !== url) window.history.pushState(null, "", url);
     setLocation({ tab: "settings", settingsPath: path, contact: undefined });
   };
+
+  if (currentTab === "settings" && location.settingsPath.replace(/^\//, "") === "account/couple-profile") {
+    return <div className="flex h-[100dvh] w-full flex-col"><CoupleSpace profileOnly onBack={() => openSettings("account")} /></div>;
+  }
 
   if (currentTab === "settings") {
     return <SettingsScreen path={location.settingsPath} navigate={openSettings} onBack={() => setCurrentTab("profile")} />;

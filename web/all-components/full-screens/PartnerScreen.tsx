@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { CoupleSpace } from "../../../couple/CoupleSpace";
 import {
   Heart,
   ShieldCheck,
@@ -325,6 +326,7 @@ function FeatureDetailScreen({
 
 function PartnerScreen({ onBack, embedded = false }: PartnerScreenProps) {
   const settingsDialog = useRef<HTMLDialogElement>(null);
+  const [showCoupleSpace, setShowCoupleSpace] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [notice, setNotice] = useState("");
   // Demo connection mirrors the Ali + Hamna verified-couple preview on Chat Home.
@@ -386,6 +388,8 @@ function PartnerScreen({ onBack, embedded = false }: PartnerScreenProps) {
   const pendingIncoming = incomingInvitations.filter((item) => item.status === "pending");
   const daysTogether = getDaysTogether(connectedSince);
 
+  if (showCoupleSpace) return <div className="flex h-full w-full flex-col"><CoupleSpace onBack={() => setShowCoupleSpace(false)} /></div>;
+
   return (
     <div className={`w-full bg-gradient-to-br from-[#FFF0F7] via-[#FFF8FC] to-[#FCE7F3] flex flex-col font-sans relative ${embedded ? "h-full min-h-0 overflow-hidden" : "h-[100dvh] overflow-hidden"}`}>
       <Heart className="absolute top-16 left-5 h-12 w-12 text-pink-300 opacity-30 fill-pink-300 rotate-[-15deg] hidden md:block pointer-events-none" />
@@ -421,6 +425,10 @@ function PartnerScreen({ onBack, embedded = false }: PartnerScreenProps) {
       </dialog>
 
       <main className="flex-1 w-full max-w-[900px] mx-auto px-3 md:px-6 pb-5 overflow-y-auto min-h-0 z-10 space-y-4">
+        <button type="button" onClick={() => setShowCoupleSpace(true)}
+          className="flex min-h-11 w-full items-center justify-between rounded-2xl border border-pink-100 bg-white px-4 py-2 text-sm font-bold text-pink-700">
+          Open Couple Space <ChevronRight size={18} aria-hidden="true" />
+        </button>
         {notice && (
           <div className="bg-white border border-pink-200 shadow-sm rounded-xl p-3 flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />

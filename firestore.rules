@@ -1,0 +1,140 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function same(user) { return signed() && uid() == user; }
+    function membership(user) { return /databases/$(db)/documents/coupleMemberships/$(user); }
+    function couple(id) { return /databases/$(db)/documents/couples/$(id); }
+    function invite(to, from) { return /databases/$(db)/documents/coupleInvites/$(to)/incoming/$(from); }
+    function activeMember(id) {
+      let pair = get(couple(id)).data;
+      return signed() && pair.active == true && uid() in [pair.first, pair.second];
+    }
+    function available(user) {
+      return !exists(membership(user)) || get(couple(get(membership(user)).data.coupleId)).data.active == false;
+    }
+    function mayReadProfile(owner) {
+      return same(owner) || (signed() && exists(membership(owner)) &&
+        activeMember(get(membership(owner)).data.coupleId) && resource.data.shared == true);
+    }
+    function text(value, max) { return value is string && value.size() <= max; }
+    function date(value) { return value is string && (value == '' || value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
+    function baseRecord(data) {
+      return text(data.title, 100) && data.title.size() > 0 && text(data.description, 2000)
+        && text(data.author, 128) && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+    function newRecord(data) {
+      return baseRecord(data) && data.author == uid() && data.createdAt == request.time;
+    }
+    function editedRecord(data) {
+      return baseRecord(data) && data.author == resource.data.author && data.createdAt == resource.data.createdAt;
+    }
+
+    match /coupleEntitlements/{owner} {
+      allow get: if same(owner);
+    }
+
+    match /coupleProfiles/{owner} {
+      allow get: if mayReadProfile(owner);
+      allow create, update: if same(owner) &&
+        request.resource.data.keys().hasOnly(['name','nickname','birthday','bio','occupation','hobbies','interests','food','color','music','places','photo','shared','preferences','updatedAt']) &&
+        request.resource.data.shared is bool && request.resource.data.updatedAt == request.time &&
+        text(request.resource.data.name, 100) && text(request.resource.data.nickname, 100) &&
+        date(request.resource.data.birthday) && text(request.resource.data.bio, 800) &&
+        text(request.resource.data.occupation, 120) && text(request.resource.data.hobbies, 400) &&
+        text(request.resource.data.interests, 400) && text(request.resource.data.food, 240) &&
+        text(request.resource.data.color, 80) && text(request.resource.data.music, 240) &&
+        text(request.resource.data.places, 400) && text(request.resource.data.photo, 1000) &&
+        text(request.resource.data.preferences, 4000);
+      allow delete: if same(owner);
+    }
+
+    match /coupleInvites/{recipient}/incoming/{sender} {
+      allow get: if same(recipient) || same(sender);
+      allow list: if same(recipient);
+      allow create: if same(sender) && recipient != sender && available(sender) && available(recipient) &&
+        request.resource.data.keys().hasOnly(['createdAt']) && request.resource.data.createdAt == request.time;
+      allow delete: if same(sender) || same(recipient);
+    }
+
+    match /coupleMemberships/{owner} {
+      allow get: if same(owner);
+      allow create, update: if signed() && available(owner) &&
+        request.resource.data.keys().hasOnly(['coupleId']) && request.resource.data.coupleId is string &&
+        !exists(couple(request.resource.data.coupleId)) &&
+        validMembership(owner, request.resource.data.coupleId);
+    }
+    function validMembership(owner, id) {
+      let pair = getAfter(couple(id)).data;
+      return pair.active == true && uid() == pair.second && owner in [pair.first, pair.second];
+    }
+
+    match /couples/{id} {
+      allow get: if signed() && uid() in [resource.data.first, resource.data.second];
+      allow create: if signed() && validPair(request.resource.data, id);
+      allow update: if activeMember(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','endedAt']) &&
+        request.resource.data.active == false && request.resource.data.endedAt == request.time;
+
+      match /{kind}/{entry} {
+        allow get, list: if activeMember(id) && kind in ['dates','memories','wishlist','goals','notes'];
+        allow create: if activeMember(id) && kind in ['dates','memories','wishlist','goals','notes'] &&
+          newRecord(request.resource.data) && validShared(kind, request.resource.data);
+        allow update: if activeMember(id) && kind in ['dates','memories','wishlist','goals'] &&
+          (kind != 'memories' || same(resource.data.author)) &&
+          editedRecord(request.resource.data) && validShared(kind, request.resource.data);
+        allow delete: if activeMember(id) && kind in ['dates','memories','wishlist','goals'] && same(resource.data.author);
+      }
+    }
+    function validPair(data, id) {
+      return data.keys().hasOnly(['first','second','active','createdAt','startDate']) &&
+        data.first is string && data.second == uid() && data.first != data.second &&
+        data.active == true && data.createdAt == request.time && date(data.startDate) && data.startDate != '' &&
+        available(data.first) && available(data.second) &&
+        exists(invite(data.second, data.first)) && !existsAfter(invite(data.second, data.first)) &&
+        getAfter(membership(data.first)).data.coupleId == id &&
+        getAfter(membership(data.second)).data.coupleId == id;
+    }
+    function validShared(kind, data) {
+      let fields = ['title','description','author','createdAt','updatedAt'];
+      return (kind == 'dates' && data.keys().hasOnly(fields.concat(['category','date','annual','reminder'])) &&
+          text(data.category, 80) && date(data.date) && data.date != '' && data.annual is bool && text(data.reminder, 50)) ||
+        (kind == 'memories' && data.keys().hasOnly(fields.concat(['date','location','mediaId','mediaType'])) && date(data.date) && text(data.location, 160) && validMedia(data)) ||
+        (kind == 'wishlist' && data.keys().hasOnly(fields.concat(['category','price','priority','date','completed','image'])) &&
+          text(data.category, 80) && text(data.price, 40) && text(data.priority, 20) &&
+          date(data.date) && data.completed is bool && text(data.image, 1000)) ||
+        (kind == 'goals' && data.keys().hasOnly(fields.concat(['category','startDate','date','progress','status','milestones','completedDate'])) &&
+          text(data.category, 80) && date(data.startDate) && date(data.date) && data.progress is int &&
+          data.progress >= 0 && data.progress <= 100 && data.status in ['Pending','In progress','Completed'] &&
+          text(data.milestones, 1500) && date(data.completedDate) &&
+          ((data.status == 'Completed' && data.progress == 100 && data.completedDate != '') ||
+           (data.status != 'Completed' && data.progress < 100 && data.completedDate == ''))) ||
+        (kind == 'notes' && data.keys().hasOnly(fields.concat(['background','replyTo','mediaId','mediaType'])) && validMedia(data) &&
+          (!('mediaType' in data) || data.mediaType.matches('^image/.*')) &&
+          data.description.size() > 0 && data.background in ['Blush','Rose','Lavender'] && text(data.replyTo, 128));
+    }
+
+    function validMedia(data) {
+      return (!('mediaId' in data) && !('mediaType' in data)) ||
+        (data.mediaId is string && data.mediaId.matches('^[a-f0-9-]{36}$') &&
+         data.mediaType in ['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime']);
+    }
+
+    match /couplePersonal/{owner}/reminders/{id} {
+      allow get, list, delete: if same(owner);
+      allow create: if same(owner) && newRecord(request.resource.data) && validReminder(request.resource.data);
+      allow update: if same(owner) && editedRecord(request.resource.data) && validReminder(request.resource.data);
+    }
+    function validReminder(data) {
+      return data.keys().hasOnly(['title','description','author','createdAt','updatedAt','when','snoozeUntil','repeat','priority','notify','completed'])
+        && data.when is timestamp && (!('snoozeUntil' in data) || data.snoozeUntil == null || data.snoozeUntil is timestamp) && data.repeat in ['None','Daily','Weekly','Monthly','Yearly'] &&
+        data.priority in ['Low','Normal','High'] && data.notify is bool && data.completed is bool;
+    }
+    match /couplePersonal/{owner}/favorites/{id} {
+      allow get, list, delete: if same(owner);
+      allow create: if same(owner) && request.resource.data.keys().hasOnly(['coupleId','createdAt']) &&
+        request.resource.data.createdAt == request.time && activeMember(request.resource.data.coupleId) &&
+        get(/databases/$(db)/documents/couples/$(request.resource.data.coupleId)/notes/$(id)).data.author != uid();
+    }
+  }
+}
