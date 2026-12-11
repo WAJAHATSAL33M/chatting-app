@@ -23,11 +23,13 @@ import {
 } from "lucide-react";
 
 import { useState } from "react";
+import type { RelationState } from "../../data-structures/app-types";
 import type { ChatPreferences } from "../../chat/ChatPrivacy";
 
 export interface ChatContact {
   name: string;
   username?: string;
+  relationState?: RelationState;
   avatar: string;
   message: string;
   time: string;
@@ -105,6 +107,7 @@ export const chats: ChatContact[] = [
   {
     name: "Sara Malik",
     username: "sara_malik",
+    relationState: "recently_separated",
     avatar: "/jaanify/sara.webp",
     message: "Thank you so much 😊",
     time: "9:15 AM",

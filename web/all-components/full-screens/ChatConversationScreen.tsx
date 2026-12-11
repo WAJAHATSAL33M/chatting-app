@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import emojiData from "emojibase-data/en/compact.json";
+import type { RelationState } from "../../data-structures/app-types";
 import { useApp } from "../../app-state/AppContext";
 import { readSettings, settingEnabled } from "../../settings/preferences";
 import {
@@ -16,6 +17,7 @@ import {
 interface Contact {
   name: string;
   username?: string;
+  relationState?: RelationState;
   avatar: string;
   online: boolean;
   type: string;
@@ -51,6 +53,13 @@ export interface Message {
   duration?: number;
 }
 
+const relationshipLabels: Record<RelationState, string> = {
+  single: "Open to a Relationship",
+  attached: "In Relationship",
+  separation_pending: "In Relationship",
+  recently_separated: "Separated",
+};
+
 const EMOJI_CATEGORIES = ["Smileys", "People", "Components", "Animals", "Food", "Travel", "Activities", "Objects", "Symbols", "Flags"];
 const EMOJI_PAGE_SIZE = 120;
 const emojiCatalog = emojiData.flatMap((emoji) => {
@@ -76,6 +85,8 @@ export function ChatConversationScreen({
   const contactAccount = username
     ? state.users.find((user) => user.username.toLowerCase() === username.toLowerCase())
     : undefined;
+  const relationship = contactAccount?.relationState ?? contact.relationState ??
+    (contact.type === "partner" ? "attached" : "single");
   const contactNumber = contactAccount?.phone
     ? settingEnabled(readSettings(contactAccount.id), "hide-contact-number") ? "Hidden" : contactAccount.phone
     : "Not available";
@@ -1563,9 +1574,9 @@ export function ChatConversationScreen({
                 </div>
 
                 <div className="p-4 rounded-xl bg-[#FFF5FA]">
-                  <p className="text-xs text-gray-500 mb-1">Account type</p>
-                  <p className="text-sm font-semibold text-gray-900 capitalize">
-                    {contact.type === "partner" ? "Verified Partner" : "Jaanify Contact"}
+                  <p className="text-xs text-gray-500 mb-1">Relationship Status</p>
+                  <p className="text-sm font-semibold text-gray-900">
+                    {relationshipLabels[relationship]}
                   </p>
                 </div>
               </div>
