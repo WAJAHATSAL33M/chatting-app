@@ -14,13 +14,30 @@
       "bundleIdentifier": "com.wajahatsaleem.couplechat"
     },
     "android": {
-      "package": "com.wajahatsaleem.couplechat"
+      "package": "jannify.apk"
     },
     "web": {
       "bundler": "metro",
       "output": "single",
       "name": "Jaanify",
       "favicon": "./public/jaanify/logo.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Jaanify to record voice notes.",
+          "enableBackgroundPlayback": true
+        }
+      ],
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      "expo-notifications"
+    ]
   }
 }

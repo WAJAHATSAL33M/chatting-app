@@ -33,6 +33,10 @@ interface ChatConversationScreenProps {
   onHistoryChange: (messages: Message[]) => void;
   onArchive: () => boolean;
   onLock: () => boolean;
+  historyKey: string;
+  isSelf: boolean;
+  forwardTargets: { id: string; name: string }[];
+  onForwardMessage: (target: string, message: Message) => void;
 }
 
 type MessageType = "text" | "image" | "video" | "file" | "voice";
@@ -51,7 +55,40 @@ export interface Message {
   reaction?: string;
   status?: MessageStatus;
   duration?: number;
+  waveform?: number[];
+  played?: boolean;
+  starred?: boolean;
+  pinned?: boolean;
+  sentAt?: number;
+  playedAt?: number;
+  editedAt?: number;
+  replyId?: number;
 }
+
+export const DEFAULT_CHAT_MESSAGES: Message[] = [
+    {
+      id: 1,
+      text: "Hey! How are you? 😊",
+      type: "text",
+      time: "10:30 AM",
+      outgoing: false,
+    },
+    {
+      id: 2,
+      text: "I'm good! How about you?",
+      type: "text",
+      time: "10:31 AM",
+      outgoing: true,
+      status: "seen",
+    },
+    {
+      id: 3,
+      text: "Everything is going great ❤️",
+      type: "text",
+      time: "10:32 AM",
+      outgoing: false,
+    },
+  ];
 
 const relationshipLabels: Record<RelationState, string> = {
   single: "Open to a Relationship",
@@ -78,7 +115,7 @@ const QUICK_REACTIONS = ["❤️", "😂", "👍", "😍", "😮", "😢"];
 
 export function ChatConversationScreen({
   contact,
-  onBack, archived, locked, initialHistory, onHistoryChange, onArchive, onLock,
+  onBack, archived, locked, initialHistory, onHistoryChange, onArchive, onLock, historyKey, isSelf, forwardTargets, onForwardMessage,
 }: ChatConversationScreenProps) {
   const { state } = useApp();
   const username = contact.username?.trim().replace(/^@/, "");
@@ -90,36 +127,26 @@ export function ChatConversationScreen({
   const contactNumber = contactAccount?.phone
     ? settingEnabled(readSettings(contactAccount.id), "hide-contact-number") ? "Hidden" : contactAccount.phone
     : "Not available";
-  const [messages, setMessages] = useState<Message[]>(() => initialHistory ?? [
-    {
-      id: 1,
-      text: "Hey! How are you? 😊",
-      type: "text",
-      time: "10:30 AM",
-      outgoing: false,
-    },
-    {
-      id: 2,
-      text: "I'm good! How about you?",
-      type: "text",
-      time: "10:31 AM",
-      outgoing: true,
-      status: "seen",
-    },
-    {
-      id: 3,
-      text: "Everything is going great ❤️",
-      type: "text",
-      time: "10:32 AM",
-      outgoing: false,
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>(() => initialHistory ?? DEFAULT_CHAT_MESSAGES);
 
   const historyWriter = useRef(onHistoryChange);
   useEffect(() => { historyWriter.current(messages); }, [messages]);
   const [chatActionError, setChatActionError] = useState("");
 
-  const [messageText, setMessageText] = useState("");
+  const draftKey = "jaanify-chat-draft:" + historyKey;
+  const [messageText, setMessageText] = useState(() => {
+    try { return localStorage.getItem(draftKey) ?? ""; } catch { return ""; }
+  });
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [editText, setEditText] = useState("");
+  const [messageInfo, setMessageInfo] = useState<Message | null>(null);
+  const [starredOnly, setStarredOnly] = useState(false);
+  useEffect(() => {
+    try {
+      if (messageText) localStorage.setItem(draftKey, messageText);
+      else localStorage.removeItem(draftKey);
+    } catch { /* The composer is usable when browser storage is unavailable. */ }
+  }, [draftKey, messageText]);
   const [showAttachments, setShowAttachments] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showContactInfo, setShowContactInfo] = useState(false);
@@ -134,6 +161,10 @@ export function ChatConversationScreen({
   const [recordingWaveform, setRecordingWaveform] = useState<number[]>(
     Array(38).fill(3)
   );
+  const [handsFree, setHandsFree] = useState(false);
+  const [recordingPreview, setRecordingPreview] = useState<string | null>(null);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [voiceSelection, setVoiceSelection] = useState<number[] | null>(null);
   const [playingVoice, setPlayingVoice] = useState<number | null>(null);
   const [voiceProgress, setVoiceProgress] = useState<Record<number, number>>({});
   const [voiceDurations, setVoiceDurations] = useState<Record<number, number>>({});
@@ -181,6 +212,7 @@ export function ChatConversationScreen({
     if (viewingMedia && !mediaViewer.current?.open) mediaViewer.current?.showModal();
   }, [viewingMedia]);
 
+  const [forwardTarget, setForwardTarget] = useState("");
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -191,6 +223,15 @@ export function ChatConversationScreen({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioMessageRef = useRef<number | null>(null);
+  const currentMessages = useRef(messages);
+  const playbackSpeed = useRef(1);
+  const micGesture = useRef<{ id: number; x: number; y: number } | null>(null);
+  const waveformSamples = useRef<number[]>([]);
+  const lastWaveformSample = useRef(0);
+  const pendingPreview = useRef(false);
+  const previewUrl = useRef<string | null>(null);
+  useEffect(() => { currentMessages.current = messages; }, [messages]);
   const menuRef = useRef<HTMLDivElement>(null);
   const messageMenuRef = useRef<HTMLDivElement>(null);
   const recordingStreamRef = useRef<MediaStream | null>(null);
@@ -202,7 +243,6 @@ export function ChatConversationScreen({
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const waveformFrameRef = useRef<number | null>(null);
-  const messageStatusTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const getTime = () =>
     new Date().toLocaleTimeString([], {
@@ -294,37 +334,36 @@ export function ChatConversationScreen({
         audioRef.current.pause();
         audioRef.current.src = "";
       }
-      messageStatusTimersRef.current.forEach(clearTimeout);
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     };
   }, [stopWaveformAnalysis]);
 
-  const simulateMessageStatus = (id: number) => {
-    const deliveredTimer = setTimeout(() => {
-      setMessages((previous) =>
-        previous.map((message) =>
-          message.id === id && message.outgoing
-            ? { ...message, status: "delivered" }
-            : message
-        )
-      );
-    }, 1200);
-
-    const seenTimer = setTimeout(() => {
-      setMessages((previous) =>
-        previous.map((message) =>
-          message.id === id && message.outgoing
-            ? { ...message, status: "seen" }
-            : message
-        )
-      );
-    }, 3500);
-
-    messageStatusTimersRef.current.push(deliveredTimer, seenTimer);
+  const appendOutgoingMessage = (message: Message) => {
+    setMessages((previous) => [...previous, {
+      ...message,
+      id: Math.max(Date.now(), (previous.at(-1)?.id ?? 0) + 1),
+      sentAt: Date.now(),
+      replyId: replyingTo?.id,
+      replyTo: replyingTo ? getMessagePreview(replyingTo) : undefined,
+    }]);
+    setReplyingTo(null);
   };
 
-  const appendOutgoingMessage = (message: Message) => {
-    setMessages((previous) => [...previous, message]);
-    simulateMessageStatus(message.id);
+  const updateMessage = (id: number, update: (message: Message) => Message) => {
+    setMessages((previous) => previous.map((message) => message.id === id ? update(message) : message));
+  };
+
+  const canEdit = (message: Message) => message.outgoing && message.type === "text" &&
+    message.sentAt !== undefined && Date.now() - message.sentAt < 15 * 60_000;
+
+  const saveEdit = () => {
+    if (!editing || !editText.trim()) return;
+    if (!canEdit(editing)) {
+      setChatActionError("The 15-minute edit window has ended.");
+    } else {
+      updateMessage(editing.id, (message) => ({ ...message, text: editText.trim(), editedAt: Date.now() }));
+    }
+    setEditing(null);
   };
 
   const sendMessage = () => {
@@ -337,7 +376,6 @@ export function ChatConversationScreen({
       time: getTime(),
       outgoing: true,
       status: "sent",
-      replyTo: replyingTo ? getMessagePreview(replyingTo) : undefined,
     };
 
     appendOutgoingMessage(newMessage);
@@ -403,6 +441,10 @@ export function ChatConversationScreen({
           return Math.max(3, Math.min(30, 3 + value * 29));
         });
 
+        if (performance.now() - lastWaveformSample.current >= 100) {
+          lastWaveformSample.current = performance.now();
+          waveformSamples.current.push(Math.max(...levels));
+        }
         setRecordingWaveform(levels);
         waveformFrameRef.current = requestAnimationFrame(updateWaveform);
       };
@@ -414,7 +456,29 @@ export function ChatConversationScreen({
     }
   };
 
+  const clearPreview = () => {
+    pendingPreview.current = false;
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = null;
+    setRecordingPreview(null);
+  };
+
+  const requestRecordingPreview = () => {
+    const recorder = mediaRecorderRef.current;
+    if (recorder?.state !== "paused" || pendingPreview.current) return;
+    try {
+      pendingPreview.current = true;
+      recorder.requestData();
+    } catch {
+      pendingPreview.current = false;
+      setRecordingError("Could not open the recording preview.");
+    }
+  };
+
   const resetRecording = () => {
+    clearPreview();
+    micGesture.current = null;
+    setHandsFree(false);
     mediaRecorderRef.current = null;
     recordingRequestRef.current = null;
     recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -430,7 +494,7 @@ export function ChatConversationScreen({
     setRecordingWaveform(Array(38).fill(3));
   };
 
-  const startRecording = async () => {
+  const startRecording = async (unheld = false) => {
     if (recordingRequestRef.current || mediaRecorderRef.current || isBlocked) return;
     setRecordingError("");
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
@@ -441,6 +505,10 @@ export function ChatConversationScreen({
     const request = Symbol();
     recordingRequestRef.current = request;
     setRecordingBusy(true);
+    setHandsFree(unheld);
+    waveformSamples.current = [];
+    lastWaveformSample.current = 0;
+    audioRef.current?.pause();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (recordingRequestRef.current !== request) {
@@ -457,7 +525,18 @@ export function ChatConversationScreen({
       recordingFinishRef.current = null;
 
       recorder.ondataavailable = ({ data }) => {
-        if (mediaRecorderRef.current === recorder && data.size > 0) audioChunksRef.current.push(data);
+        if (mediaRecorderRef.current !== recorder) return;
+        if (data.size > 0) audioChunksRef.current.push(data);
+        if (pendingPreview.current && recorder.state === "paused") {
+          pendingPreview.current = false;
+          if (!audioChunksRef.current.length) {
+            setRecordingError("Record some audio before previewing.");
+            return;
+          }
+          if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+          previewUrl.current = URL.createObjectURL(new Blob(audioChunksRef.current, { type: recorder.mimeType }));
+          setRecordingPreview(previewUrl.current);
+        }
       };
       recorder.onerror = () => {
         if (mediaRecorderRef.current !== recorder) return;
@@ -476,6 +555,7 @@ export function ChatConversationScreen({
       };
       recorder.onresume = () => {
         if (mediaRecorderRef.current !== recorder) return;
+        clearPreview();
         recordingStartedAtRef.current = performance.now();
         setIsRecordingPaused(false);
         setRecordingBusy(false);
@@ -494,7 +574,9 @@ export function ChatConversationScreen({
               outgoing: true,
               fileUrl: URL.createObjectURL(blob),
               fileName: "Voice message",
-              duration: Math.max(1, Math.round(recordingElapsedRef.current / 1000)),
+              duration: Math.max(1, recordingElapsedRef.current / 1000),
+              waveform: Array.from({ length: 30 }, (_, index) =>
+                waveformSamples.current[Math.floor(index * waveformSamples.current.length / 30)] ?? 3),
               status: "sent",
             });
           } else {
@@ -539,7 +621,11 @@ export function ChatConversationScreen({
 
   const finishRecording = (send: boolean) => {
     const recorder = mediaRecorderRef.current;
-    if (!recorder || recorder.state === "inactive") return;
+    if (!recorder || recorder.state === "inactive") {
+      if (recordingRequestRef.current && !recorder) resetRecording();
+      return;
+    }
+    clearPreview();
     recordingFinishRef.current = send ? "send" : "discard";
     recordingElapsedRef.current = recordingElapsed();
     recordingStartedAtRef.current = null;
@@ -547,50 +633,84 @@ export function ChatConversationScreen({
     recorder.stop();
   };
 
-  const playVoice = (message: Message) => {
-    if (!message.fileUrl) return;
+  const beginMicGesture = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (!event.isPrimary || event.button !== 0 || recordingBusy || isBlocked) return;
+    micGesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    event.currentTarget.closest("footer")?.setPointerCapture(event.pointerId);
+    void startRecording();
+  };
 
-    if (playingVoice === message.id && audioRef.current) {
-      audioRef.current.pause();
-      setPlayingVoice(null);
-      return;
+  const moveMicGesture = (event: React.PointerEvent<HTMLElement>) => {
+    const start = micGesture.current;
+    if (!start || start.id !== event.pointerId) return;
+    const left = start.x - event.clientX;
+    const up = start.y - event.clientY;
+    if (left > 52 && left > up) {
+      micGesture.current = null;
+      finishRecording(false);
+    } else if (up > 52 && up > left) {
+      micGesture.current = null;
+      setHandsFree(true);
     }
+  };
 
+  const endMicGesture = (event: React.PointerEvent<HTMLElement>, send: boolean) => {
+    if (micGesture.current?.id !== event.pointerId) return;
+    micGesture.current = null;
+    finishRecording(send);
+  };
+
+  function getVoicePlayer(message: Message): HTMLAudioElement | null {
+    if (!message.fileUrl) return null;
+    if (audioMessageRef.current === message.id && audioRef.current) return audioRef.current;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = "";
     }
-
     const audio = new Audio(message.fileUrl);
     audioRef.current = audio;
-
+    audioMessageRef.current = message.id;
+    audio.playbackRate = playbackSpeed.current;
+    const valid = () => audioRef.current === audio;
+    audio.onplay = () => {
+      if (!valid()) return;
+      setPlayingVoice(message.id);
+      setMessages((previous) => previous.map((item) => item.id === message.id ? { ...item, played: true, playedAt: item.playedAt ?? Date.now() } : item));
+    };
+    audio.onpause = () => { if (valid()) setPlayingVoice(null); };
     audio.ontimeupdate = () => {
-      if (audio.duration && Number.isFinite(audio.duration)) {
-        setVoiceProgress((previous) => ({
-          ...previous,
-          [message.id]: audio.currentTime / audio.duration,
-        }));
-
-        setVoiceDurations((previous) => ({
-          ...previous,
-          [message.id]: Math.round(audio.duration),
-        }));
-      }
+      if (!valid()) return;
+      const duration = Number.isFinite(audio.duration) ? audio.duration : message.duration ?? 0;
+      if (!duration) return;
+      setVoiceProgress((previous) => ({ ...previous, [message.id]: Math.min(1, audio.currentTime / duration) }));
+      setVoiceDurations((previous) => ({ ...previous, [message.id]: duration }));
     };
-
     audio.onended = () => {
+      if (!valid()) return;
       setPlayingVoice(null);
-      setVoiceProgress((previous) => ({
-        ...previous,
-        [message.id]: 0,
-      }));
+      setVoiceProgress((previous) => ({ ...previous, [message.id]: 0 }));
+      const list = currentMessages.current;
+      const index = list.findIndex((item) => item.id === message.id);
+      const next = index >= 0 ? list[index + 1] : undefined;
+      if (next?.type === "voice") void getVoicePlayer(next)?.play().catch(() => {});
     };
+    audio.onerror = () => { if (valid()) setPlayingVoice(null); };
+    return audio;
+  }
 
-    audio.onerror = () => setPlayingVoice(null);
+  const playVoice = (message: Message) => {
+    const audio = getVoicePlayer(message);
+    if (!audio) return;
+    if (!audio.paused) { audio.pause(); return; }
+    if (audio.ended) audio.currentTime = 0;
+    void audio.play().catch(() => { if (audioRef.current === audio) setPlayingVoice(null); });
+  };
 
-    audio.play()
-      .then(() => setPlayingVoice(message.id))
-      .catch(() => setPlayingVoice(null));
+  const cycleVoiceSpeed = () => {
+    const next = playbackSpeed.current === 1 ? 1.5 : playbackSpeed.current === 1.5 ? 2 : 1;
+    playbackSpeed.current = next;
+    setPlaybackRate(next);
+    if (audioRef.current) audioRef.current.playbackRate = next;
   };
 
   const deleteMessage = (id: number) => {
@@ -634,23 +754,15 @@ export function ChatConversationScreen({
   };
 
   const forwardMessage = (message: Message) => {
+    setForwardTarget("");
     setForwardingMessage(message);
     setSelectedMessage(null);
   };
 
   const confirmForward = () => {
     if (!forwardingMessage) return;
-
-    appendOutgoingMessage({
-      ...forwardingMessage,
-      id: Date.now(),
-      time: getTime(),
-      outgoing: true,
-      status: "sent",
-      replyTo: undefined,
-      reaction: undefined,
-    });
-
+    if (!forwardTargets.some((target) => target.id === forwardTarget)) return;
+    onForwardMessage(forwardTarget, forwardingMessage);
     setForwardingMessage(null);
   };
 
@@ -665,6 +777,7 @@ export function ChatConversationScreen({
     }
 
     if (item === "Contact info") setShowContactInfo(true);
+    if (item === "Starred messages" || item === "Show all messages") setStarredOnly(!starredOnly);
     if (item === "Search messages") setSearchMode(true);
 
     if (item === "Clear chat") {
@@ -701,6 +814,7 @@ export function ChatConversationScreen({
   };
 
   const filteredMessages = messages.filter((message) => {
+    if (starredOnly && !message.starred) return false;
     if (!searchMode || !searchText.trim()) return true;
 
     return (
@@ -708,6 +822,11 @@ export function ChatConversationScreen({
       message.fileName?.toLowerCase().includes(searchText.toLowerCase())
     );
   });
+
+  const pinnedMessages = filteredMessages.filter((message) => message.pinned);
+  const jumpToMessage = (id: number) => {
+    document.getElementById("chat-message-" + id)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
 
   const getStatusIcon = (message: Message) => {
     if (!message.outgoing) return null;
@@ -727,7 +846,17 @@ export function ChatConversationScreen({
     const progress = voiceProgress[message.id] || 0;
 
     return (
-      <div className="flex items-center gap-[3px] h-9 flex-1 min-w-0">
+      <div className="relative flex h-9 min-w-0 flex-1 items-center gap-[2px] overflow-hidden">
+        <input type="range" aria-label="Seek voice message" min="0" max="1000" value={Math.round(progress * 1000)}
+          className="absolute inset-0 z-10 w-full cursor-pointer opacity-0"
+          onChange={(event) => {
+            const audio = getVoicePlayer(message);
+            const ratio = Number(event.target.value) / 1000;
+            if (!audio) return;
+            const duration = Number.isFinite(audio.duration) ? audio.duration : message.duration ?? 0;
+            audio.currentTime = ratio * duration;
+            setVoiceProgress((previous) => ({ ...previous, [message.id]: ratio }));
+          }} />
         {Array.from({ length:  thirtyBars }).map((_, index) => {
           const barProgress = index / thirtyBars;
           const active = barProgress <= progress;
@@ -735,11 +864,11 @@ export function ChatConversationScreen({
           return (
             <span
               key={index}
-              className={`w-[3px] rounded-full shrink-0 ${
+              className={`min-w-px flex-1 rounded-full ${
                 active ? "bg-[#E00078]" : "bg-gray-300"
               }`}
               style={{
-                height: `${7 + ((index * 13) % 24)}px`,
+                height: `${message.waveform?.[index] ?? 3}px`,
               }}
             />
           );
@@ -754,7 +883,16 @@ export function ChatConversationScreen({
     if (message.type === "text") {
       return (
         <p className="text-[16px] md:text-[17px] leading-[1.65] whitespace-pre-wrap break-words">
-          {message.text}
+          {message.text?.split(/(`[^`\n]+`|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/).map((part, index) => {
+            const body = part.slice(1, -1);
+            switch (part.length > 2 && part[0] === part.at(-1) ? part[0] : "") {
+              case "*": return <strong key={index}>{body}</strong>;
+              case "_": return <em key={index}>{body}</em>;
+              case "~": return <del key={index}>{body}</del>;
+              case "`": return <code key={index}>{body}</code>;
+              default: return part;
+            }
+          })}
         </p>
       );
     }
@@ -806,7 +944,7 @@ export function ChatConversationScreen({
         voiceDurations[message.id] || message.duration || 0;
 
       return (
-        <div className="flex items-center gap-3 min-w-[230px]">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             onClick={() => playVoice(message)}
             className="h-11 w-11 rounded-full bg-[#E00078] text-white flex items-center justify-center shrink-0 shadow-md shadow-pink-200"
@@ -822,8 +960,10 @@ export function ChatConversationScreen({
           {renderVoiceWaveform(message)}
 
           <div className="text-[11px] text-gray-500 tabular-nums shrink-0">
-            {formatDuration(duration)}
+            {formatDuration(Math.floor(duration))}{message.played ? " · Played" : ""}
           </div>
+          <button type="button" aria-label={`Playback speed ${playbackRate}x`} onClick={cycleVoiceSpeed}
+            className="min-h-9 shrink-0 rounded-full bg-white/70 px-2 text-xs font-semibold text-pink-700">{playbackRate}x</button>
         </div>
       );
     }
@@ -867,6 +1007,7 @@ export function ChatConversationScreen({
           onClick={() => forwardMessage(message)}
           className="h-9 w-9 rounded-xl hover:bg-pink-50 text-gray-600 flex items-center justify-center"
           title="Forward"
+          disabled={locked || isBlocked || !forwardTargets.length}
         >
           <Forward size={18} />
         </button>
@@ -894,7 +1035,7 @@ export function ChatConversationScreen({
         <button
           onClick={() => deleteMessage(message.id)}
           className="h-9 w-9 rounded-xl hover:bg-red-50 text-red-500 flex items-center justify-center"
-          title="Delete"
+          title="Delete for me" aria-label="Delete for me"
         >
           <Trash2 size={17} />
         </button>
@@ -906,6 +1047,26 @@ export function ChatConversationScreen({
         >
           <X size={16} />
         </button>
+      </div>
+      <div className="mt-1 flex flex-wrap justify-end gap-2 rounded-xl bg-white p-1 shadow-md">
+        {canEdit(message) && <button className="px-2 text-xs text-pink-700" onClick={() => {
+          setEditing(message); setEditText(message.text ?? ""); setSelectedMessage(null);
+        }}>Edit</button>}
+        <button className="px-2 text-xs text-pink-700" onClick={() => {
+          updateMessage(message.id, (item) => ({ ...item, pinned: !item.pinned }));
+          setSelectedMessage(null);
+        }}>{message.pinned ? "Unpin" : "Pin"}</button>
+        <button className="px-2 text-xs text-pink-700" onClick={() => {
+          setMessageInfo(message); setSelectedMessage(null);
+        }}>Info</button>
+        <button type="button" className="min-h-9 px-2 text-xs font-semibold text-pink-700" onClick={() => {
+          setMessages((previous) => previous.map((item) => item.id === message.id ? { ...item, starred: !item.starred } : item));
+          setSelectedMessage(null);
+        }}>{message.starred ? "Unstar" : "Star"}</button>
+        {message.type === "voice" && <button type="button" className="min-h-9 px-2 text-xs font-semibold text-pink-700" onClick={() => {
+          setVoiceSelection([message.id]);
+          setSelectedMessage(null);
+        }}>Select voice notes</button>}
       </div>
     </div>
   );
@@ -990,6 +1151,7 @@ export function ChatConversationScreen({
                 {[
                   { label: "Contact info", icon: <ShieldCheck size={18} /> },
                   { label: "Search messages", icon: <Search size={18} /> },
+                  { label: starredOnly ? "Show all messages" : "Starred messages", icon: <Heart size={18} /> },
                   { label: archived ? "Unarchive chat" : "Archive chat", icon: archived ? <ArchiveRestore size={18} /> : <Archive size={18} /> },
                   { label: locked ? "Remove chat lock" : "Lock chat", icon: locked ? <Unlock size={18} /> : <Lock size={18} /> },
                   { label: "Clear chat", icon: <Trash2 size={18} /> },
@@ -1045,6 +1207,24 @@ export function ChatConversationScreen({
         </div>
       )}
 
+      {voiceSelection && (
+        <div className="flex min-h-11 items-center justify-between gap-2 bg-white px-3 text-sm">
+          <button type="button" onClick={() => setVoiceSelection(null)}>Cancel selection</button>
+          <span>{voiceSelection.length} selected</span>
+          <button type="button" disabled={!voiceSelection.length} className="font-semibold text-rose-700" onClick={() => {
+            if (audioMessageRef.current !== null && voiceSelection.includes(audioMessageRef.current)) audioRef.current?.pause();
+            setMessages((previous) => previous.filter((message) => !voiceSelection.includes(message.id)));
+            setVoiceSelection(null);
+          }}>Delete for me</button>
+        </div>
+      )}
+
+      {pinnedMessages.length > 0 && <div aria-label="Pinned messages" className="flex shrink-0 gap-2 overflow-x-auto border-b border-pink-100 bg-white px-3 py-2">
+        {pinnedMessages.map((message) => <button key={message.id} type="button" onClick={() => jumpToMessage(message.id)}
+          className="max-w-56 shrink-0 truncate rounded-lg bg-pink-50 px-3 py-1 text-sm text-pink-800">
+          Pinned · {getMessagePreview(message)}
+        </button>)}
+      </div>}
       {/* MESSAGES */}
       <main className="flex-1 min-h-0 overflow-y-auto px-3 md:px-8 py-5 space-y-5 chat-scroll-idle">
         <div className="flex justify-center">
@@ -1058,6 +1238,7 @@ export function ChatConversationScreen({
           return (
           <div
             key={message.id}
+            id={"chat-message-" + message.id}
             className={`flex ${
               message.outgoing ? "justify-end" : "justify-start"
             }`}
@@ -1097,14 +1278,22 @@ export function ChatConversationScreen({
               }}
             >
               {message.replyTo && (
-                <div className="border-l-[3px] border-[#E00078] bg-white/80 rounded-lg px-3 py-2 mb-3">
+                <button type="button" disabled={!message.replyId} onClick={() => { if (message.replyId) jumpToMessage(message.replyId); }} className="block w-full text-left border-l-[3px] border-[#E00078] bg-white/80 rounded-lg px-3 py-2 mb-3">
                   <p className="text-xs font-bold text-[#E00078]">Replying to</p>
                   <p className="text-sm text-gray-600 truncate">
                     {message.replyTo}
                   </p>
-                </div>
+                </button>
               )}
 
+              {voiceSelection && message.type === "voice" && (
+                <label className="mb-1 flex min-h-8 items-center gap-2 text-xs font-semibold">
+                  <input type="checkbox" checked={voiceSelection.includes(message.id)} onChange={() =>
+                    setVoiceSelection((previous) => previous?.includes(message.id)
+                      ? previous.filter((id) => id !== message.id)
+                      : [...(previous ?? []), message.id])} /> Select voice note
+                </label>
+              )}
               {renderMessageContent(message)}
 
               {message.reaction && (
@@ -1114,10 +1303,19 @@ export function ChatConversationScreen({
               )}
 
               <div className="flex items-center justify-end gap-1.5 mt-2">
+                {message.editedAt && <span className="text-xs text-gray-500">Edited</span>}
+                {message.pinned && <span className="text-xs text-pink-700">Pinned</span>}
+                {message.starred && <span className="text-xs text-pink-700" aria-label="Starred">★</span>}
                 <span className="text-xs text-gray-400">{message.time}</span>
                 {getStatusIcon(message)}
               </div>
 
+              <button type="button" aria-label="Message actions"
+                className="absolute -top-2 right-1 rounded-full bg-white px-1 text-gray-500 shadow-sm focus-visible:ring-2 focus-visible:ring-pink-600"
+                aria-expanded={selectedMessage === message.id}
+                onClick={() => setSelectedMessage(selectedMessage === message.id ? null : message.id)}>
+                <MoreVertical size={15} />
+              </button>
               {selectedMessage === message.id && renderMessageActions(message)}
             </div>
           </div>
@@ -1169,6 +1367,21 @@ export function ChatConversationScreen({
         </div>}
       </dialog>
 
+      {editing && <form className="border-t border-pink-100 bg-white p-3" onSubmit={(event) => { event.preventDefault(); saveEdit(); }}>
+        <label className="block text-sm font-semibold">Edit message
+          <textarea autoFocus value={editText} onChange={(event) => setEditText(event.target.value)}
+            className="mt-1 block w-full rounded-xl border border-pink-100 p-2" />
+        </label>
+        <button type="button" className="p-2" onClick={() => setEditing(null)}>Cancel</button>
+        <button type="submit" disabled={!editText.trim()} className="p-2 font-semibold text-pink-700">Save edit</button>
+      </form>}
+      {messageInfo && <section aria-label="Message information" className="border-t border-pink-100 bg-white p-3 text-sm">
+        <p>{messageInfo.outgoing ? "Sent" : "Received"} · {messageInfo.sentAt ? new Date(messageInfo.sentAt).toLocaleString() : messageInfo.time}</p>
+        {messageInfo.playedAt && <p>Played on this device · {new Date(messageInfo.playedAt).toLocaleString()}</p>}
+        {messageInfo.editedAt && <p>Edited · {new Date(messageInfo.editedAt).toLocaleString()}</p>}
+        {!isSelf && <p>Recipient timestamps are unavailable in this chat.</p>}
+        <button className="py-2 font-semibold text-pink-700" onClick={() => setMessageInfo(null)}>Close info</button>
+      </section>}
       {forwardingMessage && (
         <div className="bg-white border-t border-pink-100 px-4 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -1176,6 +1389,12 @@ export function ChatConversationScreen({
             <p className="text-xs text-gray-500 truncate">
               {getMessagePreview(forwardingMessage)}
             </p>
+            <select aria-label="Forward message to"
+              value={forwardTarget} onChange={(event) => setForwardTarget(event.target.value)}
+              className="mt-1 min-h-9 w-full rounded-lg border border-pink-100 px-2 text-sm">
+              <option value="">Choose a chat</option>
+              {forwardTargets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
+            </select>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -1186,6 +1405,7 @@ export function ChatConversationScreen({
             </button>
             <button
               onClick={confirmForward}
+              disabled={!forwardTarget}
               className="px-4 py-2 rounded-xl bg-[#E00078] text-white text-sm font-bold"
             >
               Forward
@@ -1342,7 +1562,8 @@ export function ChatConversationScreen({
       )}
 
       {/* MESSAGE COMPOSER */}
-      <footer className={`shrink-0 bg-white px-3 pt-1 md:px-6 z-20 focus-within:pb-0 ${visibleViewport?.shortened ? "pb-0" : "pb-[env(safe-area-inset-bottom)]"}`}>
+      <footer onPointerMove={moveMicGesture} onPointerUp={(event) => endMicGesture(event, true)}
+        onPointerCancel={(event) => endMicGesture(event, false)} onLostPointerCapture={(event) => endMicGesture(event, false)} className={`shrink-0 bg-white px-3 pt-1 md:px-6 z-20 focus-within:pb-0 ${visibleViewport?.shortened ? "pb-0" : "pb-[env(safe-area-inset-bottom)]"}`}>
         {recordingError && <p role="alert" className="mx-auto max-w-[1000px] px-1 py-2 text-sm text-rose-700">{recordingError}</p>}
         {isRecording ? (
           <div className="max-w-[1000px] mx-auto">
@@ -1381,11 +1602,11 @@ export function ChatConversationScreen({
 
               </div>
 
-              <button type="button" onClick={toggleRecordingPause} disabled={recordingBusy}
+              {handsFree && <button type="button" onClick={toggleRecordingPause} disabled={recordingBusy}
                 className="h-11 w-11 rounded-full bg-white text-[#E00078] border border-pink-200 flex items-center justify-center shrink-0"
                 aria-label={isRecordingPaused ? "Resume recording" : "Pause recording"}>
                 {isRecordingPaused ? <Play size={20} /> : <Pause size={20} />}
-              </button>
+              </button>}
 
               <button
                 onClick={() => finishRecording(true)}
@@ -1396,6 +1617,14 @@ export function ChatConversationScreen({
                 <Send size={21} />
               </button>
             </div>
+            {isRecordingPaused && !recordingPreview && (
+              <button type="button" onClick={requestRecordingPreview} className="mt-1 min-h-10 px-2 text-sm font-semibold text-pink-700">
+                Listen before sending
+              </button>
+            )}
+            {recordingPreview && <audio key={recordingPreview} src={recordingPreview} controls preload="metadata"
+              aria-label="Recording preview" className="mt-1 w-full"
+              onError={() => setRecordingError("This browser cannot preview the audio until the recording is finalized.")} />}
           </div>
         ) : (
           <div className="max-w-[1000px] mx-auto flex items-end gap-2">
@@ -1452,11 +1681,12 @@ export function ChatConversationScreen({
               </button>
             ) : (
               <button
-                onClick={() => void startRecording()}
+                onPointerDown={beginMicGesture}
+                onClick={(event) => { if (event.detail === 0) void startRecording(true); }}
                 disabled={isBlocked || recordingBusy}
-                className="h-12 w-12 rounded-full bg-[#E00078] text-white flex items-center justify-center shrink-0 shadow-md shadow-pink-200 disabled:opacity-50 select-none"
+                className="h-12 w-12 rounded-full bg-[#E00078] text-white flex items-center justify-center shrink-0 shadow-md shadow-pink-200 disabled:opacity-50 select-none touch-none"
                 aria-label="Record voice message"
-                title="Record voice message"
+                title="Hold to record. Swipe left to cancel or up for hands-free."
               >
                 <Mic size={22} />
               </button>

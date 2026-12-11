@@ -64,7 +64,19 @@ interface CallRecord {
   duration?: string;
 }
 
+export const selfChat: ChatContact = {
+  name: "Message yourself",
+  username: "jaanify:self",
+  avatar: "/jaanify/ali.webp",
+  message: "Personal notes and files",
+  time: "",
+  unread: 0,
+  online: false,
+  type: "self",
+};
+
 export const chats: ChatContact[] = [
+  selfChat,
   {
     name: "Ali & Hamna",
     username: "ali_hamna",

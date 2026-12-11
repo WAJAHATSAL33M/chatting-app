@@ -7,6 +7,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { CoupleSpace } from "../couple/CoupleSpace";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import { AppProvider, useApp } from "./app-state/AppContext";
 
@@ -15,13 +16,13 @@ import { KycScreen } from "./all-components/full-screens/KycScreen";
 import { PartnerScreen } from "./all-components/full-screens/PartnerScreen";
 
 import {
-  ChatHomeScreen, chats,
+  ChatHomeScreen, chats, selfChat,
   type ChatContact,
 } from "./all-components/full-screens/ChatHomeScreen";
 
 import { ChatPinScreen, readChatPreferences } from "./chat/ChatPrivacy";
 import type { ChatPreferences } from "./chat/ChatPrivacy";
-import { ChatConversationScreen } from "./all-components/full-screens/ChatConversationScreen";
+import { ChatConversationScreen, DEFAULT_CHAT_MESSAGES } from "./all-components/full-screens/ChatConversationScreen";
 import type { Message } from "./all-components/full-screens/ChatConversationScreen";
 import { ProfileScreen } from "./all-components/full-screens/ProfileScreen";
 import { SeparationScreen } from "./all-components/full-screens/SeparationScreen";
@@ -58,6 +59,13 @@ function readLocation() {
     : (Object.keys(paths) as AppTab[]).find((key) => paths[key] === path) ?? "home";
   const name = new URLSearchParams(window.location.search).get("contact");
   return { tab, settingsPath: tab === "settings" ? path.slice("/settings".length) : "", contact: chats.find((item) => item.type !== "system" && (item.username ?? item.name) === name) };
+}
+
+function readPersonalNotes(key: string): Message[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem("jaanify-personal-notes:" + key) ?? "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch { return []; }
 }
 
 function BottomNavigation({
@@ -138,6 +146,16 @@ function AppContent() {
   const [pinSetup, setPinSetup] = useState(false);
   const [unlockedChat, setUnlockedChat] = useState("");
   const [histories, setHistories] = useState<Record<string, Message[]>>({});
+  const selfHistoryKey = account + ":" + selfChat.username;
+  const selfHistory = histories[selfHistoryKey];
+  useEffect(() => {
+    if (!selfHistory) return;
+    try {
+      const notes = selfHistory.filter((message) => message.type === "text");
+      localStorage.setItem("jaanify-personal-notes:" + selfHistoryKey, JSON.stringify(notes));
+    } catch { /* Keep notes available for this session. */ }
+  }, [selfHistory, selfHistoryKey]);
+
   const [chatNotice, setChatNotice] = useState("");
 
   const saveChat = (id: string, updated: ChatPreferences[string]) => {
@@ -177,6 +195,10 @@ function AppContent() {
     if (window.location.pathname !== url) window.history.pushState(null, "", url);
     setLocation({ tab: "settings", settingsPath: path, contact: undefined });
   };
+
+  if (currentTab === "settings" && location.settingsPath.replace(/^\//, "") === "account/couple-profile") {
+    return <div className="flex h-[100dvh] w-full flex-col"><CoupleSpace profileOnly onBack={() => openSettings("account")} /></div>;
+  }
 
   if (currentTab === "settings") {
     return <SettingsScreen path={location.settingsPath} navigate={openSettings} onBack={() => setCurrentTab("profile")} />;
@@ -240,6 +262,7 @@ function AppContent() {
     const id = selectedContact.username ?? selectedContact.name;
     const historyKey = account + ":" + id;
     const entry = preferences[id] ?? {};
+    const isSelf = id === selfChat.username;
     if (pinSetup || (entry.lock && unlockedChat !== historyKey)) {
       return <ChatPinScreen key={historyKey + (pinSetup ? ":setup" : ":unlock")}
         lock={pinSetup ? undefined : entry.lock}
@@ -255,8 +278,27 @@ function AppContent() {
     return <ChatConversationScreen key={historyKey}
       contact={selectedContact} onBack={handleBackToHome}
       archived={Boolean(entry.archived)} locked={Boolean(entry.lock)}
-      initialHistory={histories[historyKey]}
+      historyKey={historyKey} isSelf={isSelf}
+      initialHistory={histories[historyKey] ?? (isSelf ? readPersonalNotes(historyKey) : undefined)}
       onHistoryChange={(messages) => setHistories((previous) => ({ ...previous, [historyKey]: messages }))}
+      forwardTargets={chats.flatMap((chat) => {
+        const target = chat.username ?? chat.name;
+        return chat.type === "system" || target === id || preferences[target]?.lock ? [] : [{ id: target, name: chat.name }];
+      })}
+      onForwardMessage={(target, message) => {
+        const targetKey = account + ":" + target;
+        setHistories((previous) => {
+          const targetIsSelf = target === selfChat.username;
+          const history = previous[targetKey] ?? (targetIsSelf ? readPersonalNotes(targetKey) : DEFAULT_CHAT_MESSAGES);
+          return { ...previous, [targetKey]: [...history, {
+            id: Math.max(Date.now(), (history.at(-1)?.id ?? 0) + 1),
+            type: message.type, text: message.text, outgoing: true, fileUrl: message.fileUrl,
+            fileName: message.fileName, fileSize: message.fileSize, sentAt: Date.now(), duration: message.duration, waveform: message.waveform,
+            time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+            status: "sent",
+          }] };
+        });
+      }}
       onArchive={() => {
         if (!saveChat(id, { ...entry, archived: !entry.archived })) return false;
         handleBackToHome();

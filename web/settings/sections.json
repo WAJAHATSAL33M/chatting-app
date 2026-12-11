@@ -1,6 +1,6 @@
 [
   {"id":"account","title":"Account Settings","description":"Personal information and account access","groups":[
-    {"title":"Personal information","items":[["personal","Edit Personal Information","form"],["email","Change Email Address","form"],["phone","Change Phone Number","form"],["password","Change Password","service"]]},
+    {"title":"Personal information","items":[["personal","Edit Personal Information","form"],["couple-profile","Couple Space Profile & Preferences","link"],["email","Change Email Address","form"],["phone","Change Phone Number","form"],["password","Change Password","service"]]},
     {"title":"Account actions","items":[["deactivate","Deactivate Account","confirm"],["delete","Delete Account","confirm"]]}
   ]},
   {"id":"privacy","title":"Privacy & Security","description":"Visibility, messaging, and sign-in security","groups":[

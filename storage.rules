@@ -1,0 +1,22 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function pair(id) {
+      return firestore.get(/databases/(default)/documents/couples/$(id)).data;
+    }
+    function member(id) {
+      let relationship = pair(id);
+      return request.auth != null && relationship.active == true &&
+        request.auth.uid in [relationship.first, relationship.second];
+    }
+    match /couple-media/{relationshipId}/{owner}/{mediaId} {
+      allow get: if member(relationshipId);
+      allow create: if member(relationshipId) && request.auth.uid == owner &&
+        mediaId.matches('^[a-f0-9-]{36}$') &&
+        request.resource.contentType == 'application/octet-stream' &&
+        request.resource.size > 28 && request.resource.size <= 20971548;
+      allow delete: if request.auth != null && request.auth.uid == owner &&
+        owner in [pair(relationshipId).first, pair(relationshipId).second];
+    }
+  }
+}

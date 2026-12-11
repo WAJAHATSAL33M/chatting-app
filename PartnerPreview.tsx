@@ -1,3 +1,4 @@
+import { CoupleSpace } from "./couple/CoupleSpace";
 import { useEffect, useState } from 'react';
 import { BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ReactNode } from 'react';
@@ -159,6 +160,7 @@ function Field({ label, icon, placeholder, value, onChange, onSubmit }: {
 }
 
 export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navigate: NavigatePreview }) {
+  const [showCoupleSpace, setShowCoupleSpace] = useState(false);
   const [{ view, tab }, setRoute] = useState(() => getRoute(entry));
   const [demo, setDemo] = useState(getDemo);
   const [query, setQuery] = useState(() => getRoute(entry).view === 'find' ? '@aqsa_zargham' : '');
@@ -220,6 +222,8 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
   const chat = () => navigate('chats', 'partner');
   const subheading = view === 'details' ? 'Verified & Exclusive Partnership' : view === 'manage' ? 'Build a Verified Relationship' : undefined;
 
+  if (showCoupleSpace) return <SafeAreaView style={{ flex: 1 }}><CoupleSpace onBack={() => setShowCoupleSpace(false)} /></SafeAreaView>;
+
   return <View style={styles.outer}><KeyboardAvoidingView style={styles.shell} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <StatusBar barStyle="light-content" />
     <LinearGradient colors={['#3a329a', '#5b2fd5', '#9148fb']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.headerFill} />
@@ -247,6 +251,7 @@ export function PartnerPreview({ entry, navigate }: { entry?: PartnerView; navig
             }} />}
         </Card>}
         {view === 'overview' && <>
+          <Action label="Open Couple Space" onPress={() => setShowCoupleSpace(true)} />
           <Hero title="Your partnership" subtitle="See your status and manage invitations." />
           {ended ? <Banner title="You left this partnership" subtitle="You can review invitations or look for a new partner in this preview." icon="shield" /> : <Couple />}
           <Card>
