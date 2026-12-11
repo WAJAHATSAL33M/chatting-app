@@ -665,6 +665,12 @@ export function ChatConversationScreen({
       ? recentEmojis
       : EMOJI_CATEGORIES[emojiCategory] || [];
 
+  const closeSearch = () => {
+    setSearchMode(false);
+    setSearchText("");
+    menuRef.current?.querySelector("button")?.focus();
+  };
+
   const filteredMessages = messages.filter((message) => {
     if (!searchMode || !searchText.trim()) return true;
 
@@ -993,24 +999,29 @@ export function ChatConversationScreen({
         </div>
       </header>
 
-      {/* SEARCH */}
       {searchMode && (
-        <div className="bg-white border-b border-pink-100 p-3 flex items-center gap-2">
-          <Search className="h-5 w-5 text-[#E00078]" />
+        <div role="search" aria-label="Search this conversation" className="flex h-11 shrink-0 items-center gap-2 bg-white pl-3 pr-1">
+          <Search size={17} aria-hidden="true" className="shrink-0 text-gray-500" />
           <input
             autoFocus
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
+            aria-label="Search messages"
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
-            placeholder="Search messages..."
-            className="flex-1 outline-none text-sm py-2"
-          />
-          <button
-            onClick={() => {
-              setSearchMode(false);
-              setSearchText("");
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                closeSearch();
+              }
             }}
-          >
-            <X className="h-5 w-5 text-gray-500" />
+            placeholder="Search messages…"
+            className="conversation-search-input h-full min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-base"
+          />
+          <button type="button" aria-label="Close message search" onClick={closeSearch}
+            className="grid size-11 shrink-0 place-items-center rounded-full text-gray-600">
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
       )}
