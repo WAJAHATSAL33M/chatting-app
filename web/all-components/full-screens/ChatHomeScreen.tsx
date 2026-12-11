@@ -19,7 +19,7 @@ import {
   X,
   PhoneOff,
   ArrowDownLeft,
-  ArrowUpRight, Archive, ArrowLeft,
+  ArrowUpRight, Archive, ArrowLeft, ChevronDown, ChevronUp,
 } from "lucide-react";
 
 import { useState } from "react";
@@ -258,6 +258,15 @@ export function ChatHomeScreen({
   const [callSearch, setCallSearch] = useState("");
   const [showCallSearch, setShowCallSearch] = useState(false);
   const [selectedCall, setSelectedCall] = useState<CallRecord | null>(null);
+  const [showCouple, setShowCouple] = useState(() => {
+    try { return localStorage.getItem("jaanify-couple-card") !== "hidden"; }
+    catch { return true; }
+  });
+  const toggleCouple = () => {
+    setShowCouple(!showCouple);
+    try { localStorage.setItem("jaanify-couple-card", showCouple ? "hidden" : "shown"); }
+    catch { /* Keep the current choice for this visit. */ }
+  };
   const [chatSearch, setChatSearch] = useState("");
   const [folder, setFolder] = useState<"inbox" | "archived" | "locked">("inbox");
   const archivedCount = Object.values(preferences).filter((item) => item.archived && !item.lock).length;
@@ -364,12 +373,9 @@ export function ChatHomeScreen({
 
         {view === "chats" ? (
           <>
-            {/* VERIFIED COUPLE */}
-            <div
-              onClick={onNavigatePartner}
-              className="bg-white rounded-2xl md:rounded-3xl p-4 md:p-5 shadow-[0_4px_20px_rgb(224,0,120,0.06)] border border-pink-100 mb-3 shrink-0 relative cursor-pointer"
-            >
-              <div className="flex items-center justify-between relative z-10">
+            <section aria-label="Partner card" className="relative mb-3 shrink-0 rounded-2xl border border-pink-100 bg-white shadow-[0_4px_20px_rgb(224,0,120,0.06)] md:rounded-3xl">
+              <div id="chat-partner-card" hidden={!showCouple} className="relative rounded-2xl p-4 md:p-5">
+              <div className="flex items-center justify-between">
                 <div className="flex flex-col items-center flex-1">
                   <div className="relative mb-1">
                     <img
@@ -411,15 +417,18 @@ export function ChatHomeScreen({
                   <span className="mt-0.5 text-[10px] md:text-xs font-medium text-gray-500">Verified User</span>
                 </div>
               </div>
-            </div>
-
-            {/* NOTICE */}
-            <div className="bg-[#DCFCE7] border border-[#BBF7D0] rounded-xl px-3 py-2 flex items-center justify-center gap-2 mb-3 shrink-0">
-              <ShieldCheck className="h-4 w-4 md:h-5 md:w-5 text-[#16A34A]" />
-              <p className="text-xs md:text-sm text-[#166534] font-bold">
-                You can only have one verified partner at a time.
-              </p>
-            </div>
+                <button type="button" aria-label="Open Partner Hub" onClick={onNavigatePartner}
+                  className="absolute inset-0 rounded-2xl" />
+              </div>
+              <button type="button" aria-expanded={showCouple} aria-controls="chat-partner-card"
+                aria-label={showCouple ? "Hide Partner card" : "Show Partner card"} onClick={toggleCouple}
+                className={showCouple
+                  ? "absolute right-0 top-0 grid size-11 place-items-center rounded-full text-pink-700"
+                  : "flex min-h-11 w-full items-center justify-between rounded-2xl px-4 text-sm font-semibold text-pink-700"}>
+                {!showCouple && <span>Partner card</span>}
+                {showCouple ? <ChevronUp size={19} aria-hidden="true" /> : <ChevronDown size={19} aria-hidden="true" />}
+              </button>
+            </section>
 
             {/* CHAT SEARCH */}
             <div className="shrink-0 mb-3">

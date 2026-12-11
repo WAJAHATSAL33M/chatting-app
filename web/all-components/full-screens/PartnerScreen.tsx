@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Heart,
   ShieldCheck,
@@ -324,6 +324,7 @@ function FeatureDetailScreen({
 }
 
 function PartnerScreen({ onBack, embedded = false }: PartnerScreenProps) {
+  const settingsDialog = useRef<HTMLDialogElement>(null);
   const [searchInput, setSearchInput] = useState("");
   const [notice, setNotice] = useState("");
   // Demo connection mirrors the Ali + Hamna verified-couple preview on Chat Home.
@@ -400,10 +401,24 @@ function PartnerScreen({ onBack, embedded = false }: PartnerScreenProps) {
           <h1 className="text-xl md:text-2xl font-black text-gray-900 tracking-tight leading-none">Partner Hub <span className="text-[#E00078]">♥</span></h1>
           <p className="text-[10px] md:text-xs text-gray-500 font-medium mt-1">Your relationship, in one beautiful place.</p>
         </div>
-        <div className="bg-gradient-to-br from-[#F472B6] to-[#E00078] p-2.5 rounded-xl shadow-lg shadow-pink-200 shrink-0">
+        <button type="button" aria-label="Partner settings" onClick={() => settingsDialog.current?.showModal()}
+          className="bg-gradient-to-br from-[#F472B6] to-[#E00078] p-2.5 rounded-xl shadow-lg shadow-pink-200 shrink-0">
           <ShieldCheck className="h-5 w-5 md:h-6 md:w-6 text-white" />
-        </div>
+        </button>
       </header>
+
+      <dialog ref={settingsDialog} aria-labelledby="partner-settings-title"
+        className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-32px)] max-w-sm rounded-2xl border border-pink-100 bg-white p-4 backdrop:bg-black/40">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 id="partner-settings-title" className="text-lg font-bold text-gray-900">Partner settings</h2>
+          <button type="button" aria-label="Close Partner settings" onClick={() => settingsDialog.current?.close()}
+            className="grid size-11 place-items-center rounded-full text-gray-600 hover:bg-pink-50"><X size={19} /></button>
+        </div>
+        <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-100 p-3 text-sm font-semibold text-green-800">
+          <ShieldCheck size={18} className="shrink-0" aria-hidden="true" />
+          <p>You can only have one verified partner at a time.</p>
+        </div>
+      </dialog>
 
       <main className="flex-1 w-full max-w-[900px] mx-auto px-3 md:px-6 pb-5 overflow-y-auto min-h-0 z-10 space-y-4">
         {notice && (
