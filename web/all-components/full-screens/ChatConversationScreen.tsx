@@ -33,8 +33,10 @@ interface ChatConversationScreenProps {
   onHistoryChange: (messages: Message[]) => void;
   onArchive: () => boolean;
   onLock: () => boolean;
-  voiceForwardTargets: { id: string; name: string }[];
-  onForwardVoice: (target: string, message: Message) => void;
+  historyKey: string;
+  isSelf: boolean;
+  forwardTargets: { id: string; name: string }[];
+  onForwardMessage: (target: string, message: Message) => void;
 }
 
 type MessageType = "text" | "image" | "video" | "file" | "voice";
@@ -56,6 +58,11 @@ export interface Message {
   waveform?: number[];
   played?: boolean;
   starred?: boolean;
+  pinned?: boolean;
+  sentAt?: number;
+  playedAt?: number;
+  editedAt?: number;
+  replyId?: number;
 }
 
 export const DEFAULT_CHAT_MESSAGES: Message[] = [
@@ -108,7 +115,7 @@ const QUICK_REACTIONS = ["❤️", "😂", "👍", "😍", "😮", "😢"];
 
 export function ChatConversationScreen({
   contact,
-  onBack, archived, locked, initialHistory, onHistoryChange, onArchive, onLock, voiceForwardTargets, onForwardVoice,
+  onBack, archived, locked, initialHistory, onHistoryChange, onArchive, onLock, historyKey, isSelf, forwardTargets, onForwardMessage,
 }: ChatConversationScreenProps) {
   const { state } = useApp();
   const username = contact.username?.trim().replace(/^@/, "");
@@ -126,7 +133,20 @@ export function ChatConversationScreen({
   useEffect(() => { historyWriter.current(messages); }, [messages]);
   const [chatActionError, setChatActionError] = useState("");
 
-  const [messageText, setMessageText] = useState("");
+  const draftKey = "jaanify-chat-draft:" + historyKey;
+  const [messageText, setMessageText] = useState(() => {
+    try { return localStorage.getItem(draftKey) ?? ""; } catch { return ""; }
+  });
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [editText, setEditText] = useState("");
+  const [messageInfo, setMessageInfo] = useState<Message | null>(null);
+  const [starredOnly, setStarredOnly] = useState(false);
+  useEffect(() => {
+    try {
+      if (messageText) localStorage.setItem(draftKey, messageText);
+      else localStorage.removeItem(draftKey);
+    } catch { /* The composer is usable when browser storage is unavailable. */ }
+  }, [draftKey, messageText]);
   const [showAttachments, setShowAttachments] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showContactInfo, setShowContactInfo] = useState(false);
@@ -192,7 +212,7 @@ export function ChatConversationScreen({
     if (viewingMedia && !mediaViewer.current?.open) mediaViewer.current?.showModal();
   }, [viewingMedia]);
 
-  const [voiceForwardTarget, setVoiceForwardTarget] = useState("");
+  const [forwardTarget, setForwardTarget] = useState("");
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -223,7 +243,6 @@ export function ChatConversationScreen({
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const waveformFrameRef = useRef<number | null>(null);
-  const messageStatusTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const getTime = () =>
     new Date().toLocaleTimeString([], {
@@ -316,37 +335,35 @@ export function ChatConversationScreen({
         audioRef.current.src = "";
       }
       if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
-      messageStatusTimersRef.current.forEach(clearTimeout);
     };
   }, [stopWaveformAnalysis]);
 
-  const simulateMessageStatus = (id: number) => {
-    const deliveredTimer = setTimeout(() => {
-      setMessages((previous) =>
-        previous.map((message) =>
-          message.id === id && message.outgoing
-            ? { ...message, status: "delivered" }
-            : message
-        )
-      );
-    }, 1200);
-
-    const seenTimer = setTimeout(() => {
-      setMessages((previous) =>
-        previous.map((message) =>
-          message.id === id && message.outgoing
-            ? { ...message, status: "seen" }
-            : message
-        )
-      );
-    }, 3500);
-
-    messageStatusTimersRef.current.push(deliveredTimer, seenTimer);
+  const appendOutgoingMessage = (message: Message) => {
+    setMessages((previous) => [...previous, {
+      ...message,
+      id: Math.max(Date.now(), (previous.at(-1)?.id ?? 0) + 1),
+      sentAt: Date.now(),
+      replyId: replyingTo?.id,
+      replyTo: replyingTo ? getMessagePreview(replyingTo) : undefined,
+    }]);
+    setReplyingTo(null);
   };
 
-  const appendOutgoingMessage = (message: Message) => {
-    setMessages((previous) => [...previous, message]);
-    if (message.type !== "voice") simulateMessageStatus(message.id);
+  const updateMessage = (id: number, update: (message: Message) => Message) => {
+    setMessages((previous) => previous.map((message) => message.id === id ? update(message) : message));
+  };
+
+  const canEdit = (message: Message) => message.outgoing && message.type === "text" &&
+    message.sentAt !== undefined && Date.now() - message.sentAt < 15 * 60_000;
+
+  const saveEdit = () => {
+    if (!editing || !editText.trim()) return;
+    if (!canEdit(editing)) {
+      setChatActionError("The 15-minute edit window has ended.");
+    } else {
+      updateMessage(editing.id, (message) => ({ ...message, text: editText.trim(), editedAt: Date.now() }));
+    }
+    setEditing(null);
   };
 
   const sendMessage = () => {
@@ -359,7 +376,6 @@ export function ChatConversationScreen({
       time: getTime(),
       outgoing: true,
       status: "sent",
-      replyTo: replyingTo ? getMessagePreview(replyingTo) : undefined,
     };
 
     appendOutgoingMessage(newMessage);
@@ -659,7 +675,7 @@ export function ChatConversationScreen({
     audio.onplay = () => {
       if (!valid()) return;
       setPlayingVoice(message.id);
-      setMessages((previous) => previous.map((item) => item.id === message.id ? { ...item, played: true } : item));
+      setMessages((previous) => previous.map((item) => item.id === message.id ? { ...item, played: true, playedAt: item.playedAt ?? Date.now() } : item));
     };
     audio.onpause = () => { if (valid()) setPlayingVoice(null); };
     audio.ontimeupdate = () => {
@@ -738,30 +754,15 @@ export function ChatConversationScreen({
   };
 
   const forwardMessage = (message: Message) => {
-    setVoiceForwardTarget("");
+    setForwardTarget("");
     setForwardingMessage(message);
     setSelectedMessage(null);
   };
 
   const confirmForward = () => {
     if (!forwardingMessage) return;
-    if (forwardingMessage.type === "voice") {
-      if (!voiceForwardTargets.some((target) => target.id === voiceForwardTarget)) return;
-      onForwardVoice(voiceForwardTarget, forwardingMessage);
-      setForwardingMessage(null);
-      return;
-    }
-
-    appendOutgoingMessage({
-      ...forwardingMessage,
-      id: Date.now(),
-      time: getTime(),
-      outgoing: true,
-      status: "sent",
-      replyTo: undefined,
-      reaction: undefined,
-    });
-
+    if (!forwardTargets.some((target) => target.id === forwardTarget)) return;
+    onForwardMessage(forwardTarget, forwardingMessage);
     setForwardingMessage(null);
   };
 
@@ -776,6 +777,7 @@ export function ChatConversationScreen({
     }
 
     if (item === "Contact info") setShowContactInfo(true);
+    if (item === "Starred messages" || item === "Show all messages") setStarredOnly(!starredOnly);
     if (item === "Search messages") setSearchMode(true);
 
     if (item === "Clear chat") {
@@ -812,6 +814,7 @@ export function ChatConversationScreen({
   };
 
   const filteredMessages = messages.filter((message) => {
+    if (starredOnly && !message.starred) return false;
     if (!searchMode || !searchText.trim()) return true;
 
     return (
@@ -819,6 +822,11 @@ export function ChatConversationScreen({
       message.fileName?.toLowerCase().includes(searchText.toLowerCase())
     );
   });
+
+  const pinnedMessages = filteredMessages.filter((message) => message.pinned);
+  const jumpToMessage = (id: number) => {
+    document.getElementById("chat-message-" + id)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
 
   const getStatusIcon = (message: Message) => {
     if (!message.outgoing) return null;
@@ -875,7 +883,16 @@ export function ChatConversationScreen({
     if (message.type === "text") {
       return (
         <p className="text-[16px] md:text-[17px] leading-[1.65] whitespace-pre-wrap break-words">
-          {message.text}
+          {message.text?.split(/(`[^`\n]+`|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/).map((part, index) => {
+            const body = part.slice(1, -1);
+            switch (part.length > 2 && part[0] === part.at(-1) ? part[0] : "") {
+              case "*": return <strong key={index}>{body}</strong>;
+              case "_": return <em key={index}>{body}</em>;
+              case "~": return <del key={index}>{body}</del>;
+              case "`": return <code key={index}>{body}</code>;
+              default: return part;
+            }
+          })}
         </p>
       );
     }
@@ -990,7 +1007,7 @@ export function ChatConversationScreen({
           onClick={() => forwardMessage(message)}
           className="h-9 w-9 rounded-xl hover:bg-pink-50 text-gray-600 flex items-center justify-center"
           title="Forward"
-          disabled={message.type === "voice" && (locked || isBlocked || !voiceForwardTargets.length)}
+          disabled={locked || isBlocked || !forwardTargets.length}
         >
           <Forward size={18} />
         </button>
@@ -1018,7 +1035,7 @@ export function ChatConversationScreen({
         <button
           onClick={() => deleteMessage(message.id)}
           className="h-9 w-9 rounded-xl hover:bg-red-50 text-red-500 flex items-center justify-center"
-          title="Delete"
+          title="Delete for me" aria-label="Delete for me"
         >
           <Trash2 size={17} />
         </button>
@@ -1031,16 +1048,26 @@ export function ChatConversationScreen({
           <X size={16} />
         </button>
       </div>
-      {message.type === "voice" && <div className="mt-1 flex justify-end gap-2 rounded-xl bg-white p-1 shadow-md">
+      <div className="mt-1 flex flex-wrap justify-end gap-2 rounded-xl bg-white p-1 shadow-md">
+        {canEdit(message) && <button className="px-2 text-xs text-pink-700" onClick={() => {
+          setEditing(message); setEditText(message.text ?? ""); setSelectedMessage(null);
+        }}>Edit</button>}
+        <button className="px-2 text-xs text-pink-700" onClick={() => {
+          updateMessage(message.id, (item) => ({ ...item, pinned: !item.pinned }));
+          setSelectedMessage(null);
+        }}>{message.pinned ? "Unpin" : "Pin"}</button>
+        <button className="px-2 text-xs text-pink-700" onClick={() => {
+          setMessageInfo(message); setSelectedMessage(null);
+        }}>Info</button>
         <button type="button" className="min-h-9 px-2 text-xs font-semibold text-pink-700" onClick={() => {
           setMessages((previous) => previous.map((item) => item.id === message.id ? { ...item, starred: !item.starred } : item));
           setSelectedMessage(null);
         }}>{message.starred ? "Unstar" : "Star"}</button>
-        <button type="button" className="min-h-9 px-2 text-xs font-semibold text-pink-700" onClick={() => {
+        {message.type === "voice" && <button type="button" className="min-h-9 px-2 text-xs font-semibold text-pink-700" onClick={() => {
           setVoiceSelection([message.id]);
           setSelectedMessage(null);
-        }}>Select voice notes</button>
-      </div>}
+        }}>Select voice notes</button>}
+      </div>
     </div>
   );
 
@@ -1124,6 +1151,7 @@ export function ChatConversationScreen({
                 {[
                   { label: "Contact info", icon: <ShieldCheck size={18} /> },
                   { label: "Search messages", icon: <Search size={18} /> },
+                  { label: starredOnly ? "Show all messages" : "Starred messages", icon: <Heart size={18} /> },
                   { label: archived ? "Unarchive chat" : "Archive chat", icon: archived ? <ArchiveRestore size={18} /> : <Archive size={18} /> },
                   { label: locked ? "Remove chat lock" : "Lock chat", icon: locked ? <Unlock size={18} /> : <Lock size={18} /> },
                   { label: "Clear chat", icon: <Trash2 size={18} /> },
@@ -1191,6 +1219,12 @@ export function ChatConversationScreen({
         </div>
       )}
 
+      {pinnedMessages.length > 0 && <div aria-label="Pinned messages" className="flex shrink-0 gap-2 overflow-x-auto border-b border-pink-100 bg-white px-3 py-2">
+        {pinnedMessages.map((message) => <button key={message.id} type="button" onClick={() => jumpToMessage(message.id)}
+          className="max-w-56 shrink-0 truncate rounded-lg bg-pink-50 px-3 py-1 text-sm text-pink-800">
+          Pinned · {getMessagePreview(message)}
+        </button>)}
+      </div>}
       {/* MESSAGES */}
       <main className="flex-1 min-h-0 overflow-y-auto px-3 md:px-8 py-5 space-y-5 chat-scroll-idle">
         <div className="flex justify-center">
@@ -1204,6 +1238,7 @@ export function ChatConversationScreen({
           return (
           <div
             key={message.id}
+            id={"chat-message-" + message.id}
             className={`flex ${
               message.outgoing ? "justify-end" : "justify-start"
             }`}
@@ -1243,12 +1278,12 @@ export function ChatConversationScreen({
               }}
             >
               {message.replyTo && (
-                <div className="border-l-[3px] border-[#E00078] bg-white/80 rounded-lg px-3 py-2 mb-3">
+                <button type="button" disabled={!message.replyId} onClick={() => { if (message.replyId) jumpToMessage(message.replyId); }} className="block w-full text-left border-l-[3px] border-[#E00078] bg-white/80 rounded-lg px-3 py-2 mb-3">
                   <p className="text-xs font-bold text-[#E00078]">Replying to</p>
                   <p className="text-sm text-gray-600 truncate">
                     {message.replyTo}
                   </p>
-                </div>
+                </button>
               )}
 
               {voiceSelection && message.type === "voice" && (
@@ -1268,11 +1303,19 @@ export function ChatConversationScreen({
               )}
 
               <div className="flex items-center justify-end gap-1.5 mt-2">
+                {message.editedAt && <span className="text-xs text-gray-500">Edited</span>}
+                {message.pinned && <span className="text-xs text-pink-700">Pinned</span>}
                 {message.starred && <span className="text-xs text-pink-700" aria-label="Starred">★</span>}
                 <span className="text-xs text-gray-400">{message.time}</span>
                 {getStatusIcon(message)}
               </div>
 
+              <button type="button" aria-label="Message actions"
+                className="absolute -top-2 right-1 rounded-full bg-white px-1 text-gray-500 shadow-sm focus-visible:ring-2 focus-visible:ring-pink-600"
+                aria-expanded={selectedMessage === message.id}
+                onClick={() => setSelectedMessage(selectedMessage === message.id ? null : message.id)}>
+                <MoreVertical size={15} />
+              </button>
               {selectedMessage === message.id && renderMessageActions(message)}
             </div>
           </div>
@@ -1324,6 +1367,21 @@ export function ChatConversationScreen({
         </div>}
       </dialog>
 
+      {editing && <form className="border-t border-pink-100 bg-white p-3" onSubmit={(event) => { event.preventDefault(); saveEdit(); }}>
+        <label className="block text-sm font-semibold">Edit message
+          <textarea autoFocus value={editText} onChange={(event) => setEditText(event.target.value)}
+            className="mt-1 block w-full rounded-xl border border-pink-100 p-2" />
+        </label>
+        <button type="button" className="p-2" onClick={() => setEditing(null)}>Cancel</button>
+        <button type="submit" disabled={!editText.trim()} className="p-2 font-semibold text-pink-700">Save edit</button>
+      </form>}
+      {messageInfo && <section aria-label="Message information" className="border-t border-pink-100 bg-white p-3 text-sm">
+        <p>{messageInfo.outgoing ? "Sent" : "Received"} · {messageInfo.sentAt ? new Date(messageInfo.sentAt).toLocaleString() : messageInfo.time}</p>
+        {messageInfo.playedAt && <p>Played on this device · {new Date(messageInfo.playedAt).toLocaleString()}</p>}
+        {messageInfo.editedAt && <p>Edited · {new Date(messageInfo.editedAt).toLocaleString()}</p>}
+        {!isSelf && <p>Recipient timestamps are unavailable in this chat.</p>}
+        <button className="py-2 font-semibold text-pink-700" onClick={() => setMessageInfo(null)}>Close info</button>
+      </section>}
       {forwardingMessage && (
         <div className="bg-white border-t border-pink-100 px-4 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -1331,12 +1389,12 @@ export function ChatConversationScreen({
             <p className="text-xs text-gray-500 truncate">
               {getMessagePreview(forwardingMessage)}
             </p>
-            {forwardingMessage.type === "voice" && <select aria-label="Forward voice note to"
-              value={voiceForwardTarget} onChange={(event) => setVoiceForwardTarget(event.target.value)}
+            <select aria-label="Forward message to"
+              value={forwardTarget} onChange={(event) => setForwardTarget(event.target.value)}
               className="mt-1 min-h-9 w-full rounded-lg border border-pink-100 px-2 text-sm">
               <option value="">Choose a chat</option>
-              {voiceForwardTargets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
-            </select>}
+              {forwardTargets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
+            </select>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -1347,7 +1405,7 @@ export function ChatConversationScreen({
             </button>
             <button
               onClick={confirmForward}
-              disabled={forwardingMessage.type === "voice" && !voiceForwardTarget}
+              disabled={!forwardTarget}
               className="px-4 py-2 rounded-xl bg-[#E00078] text-white text-sm font-bold"
             >
               Forward
