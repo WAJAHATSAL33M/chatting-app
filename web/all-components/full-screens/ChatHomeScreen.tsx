@@ -22,7 +22,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 
 export interface ChatContact {
   name: string;
@@ -250,34 +250,11 @@ export function ChatHomeScreen({
   onNavigatePartner,
   onOpenChat,
 }: ChatHomeScreenProps) {
-  const [isScrolling, setIsScrolling] = useState(false);
   const [callFilter, setCallFilter] = useState<CallFilter>("all");
   const [callSearch, setCallSearch] = useState("");
   const [showCallSearch, setShowCallSearch] = useState(false);
   const [selectedCall, setSelectedCall] = useState<CallRecord | null>(null);
   const [chatSearch, setChatSearch] = useState("");
-
-  const scrollTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleScroll = () => {
-    setIsScrolling(true);
-
-    if (scrollTimeout.current) {
-      clearTimeout(scrollTimeout.current);
-    }
-
-    scrollTimeout.current = setTimeout(() => {
-      setIsScrolling(false);
-    }, 700);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (scrollTimeout.current) {
-        clearTimeout(scrollTimeout.current);
-      }
-    };
-  }, []);
 
   const aliOnline = true;
   const hamnaOnline = true;
@@ -457,10 +434,7 @@ export function ChatHomeScreen({
 
             {/* CHAT LIST */}
             <div
-              onScroll={handleScroll}
-              className={`flex-1 overflow-y-auto min-h-0 space-y-2 pb-3 pr-1 overscroll-contain ${
-                isScrolling ? "chat-scroll-active" : "chat-scroll-idle"
-              }`}
+              className="flex-1 overflow-y-auto min-h-0 space-y-2 pb-3 pr-1 overscroll-contain chat-scroll-idle"
             >
               {filteredChats.length > 0 ? filteredChats.map((chat) => (
                 <div
