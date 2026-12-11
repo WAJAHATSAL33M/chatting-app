@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { createUserWithEmailAndPassword, updateProfile, type Auth } from "firebase/auth";
 import { UserPlus, ShieldCheck } from "lucide-react";
 import { Input } from "../small-ui-parts/Input";
 import { Button } from "../small-ui-parts/Button";
@@ -20,8 +21,11 @@ interface SignUpFormData {
   gender: Gender;
 }
 
-export function SignUpScreen({ onComplete }: { onComplete: () => void }) {
+export function SignUpScreen({ auth, onComplete }: { auth: Auth | null; onComplete: () => void }) {
   const { state, setState } = useApp();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   const [form, setForm] = useState<SignUpFormData>({
     fullName: "",
@@ -34,28 +38,31 @@ export function SignUpScreen({ onComplete }: { onComplete: () => void }) {
   const update = (key: keyof SignUpFormData, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.phone) return;
-
-    const newId = `u${state.users.length + 1}`;
-
-    setState((prev) => ({
-      ...prev,
-      currentUserId: newId,
-      users: [
-        ...prev.users,
-        {
-          id: newId,
-          ...form,
-          kycStatus: "none",
-          privacyHideName: false,
-          privacyHidePhoto: false,
-          relationState: "single",
-        },
-      ],
-    }));
-    onComplete();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!form.phone || busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      const account = auth ? (await createUserWithEmailAndPassword(auth, form.email.trim(), password)).user : null;
+      if (account) await updateProfile(account, { displayName: form.fullName.trim() }).catch(() => {});
+      const id = account?.uid ?? `u${state.users.length + 1}`;
+      setState((previous) => ({
+        ...previous,
+        currentUserId: id,
+        users: [...previous.users.filter((user) => user.id !== id), {
+          ...form, id, email: account?.email ?? form.email, kycStatus: "none",
+          privacyHideName: false, privacyHidePhoto: false, relationState: "single",
+        }],
+      }));
+      onComplete();
+    } catch (cause) {
+      setError((cause as { code?: string }).code === "auth/email-already-in-use"
+        ? "This email already has an account. Log in below."
+        : "Could not create an account. Check your details and try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -138,6 +145,9 @@ export function SignUpScreen({ onComplete }: { onComplete: () => void }) {
               }}
             />
 
+            {auth && <Input label="Password" type="password" autoComplete="new-password" minLength={6}
+              value={password} onChange={(event) => setPassword(event.target.value)} required />}
+
             {/* Phone Number */}
             <div className="min-w-0">
               <label htmlFor="signup-phone" className="mb-1 block text-xs font-bold text-[#352330] sm:text-sm">
@@ -187,18 +197,22 @@ export function SignUpScreen({ onComplete }: { onComplete: () => void }) {
               </div>
             </div>
 
+            {error && <p role="alert" className="text-sm text-pink-800">{error}</p>}
             {/* Create Account */}
             <div className="pt-1">
               <Button
                 type="submit"
+                disabled={busy}
                 fullWidth
                 className="h-[46px] rounded-xl bg-gradient-to-r from-[#FF42A2] to-[#D90078] text-sm font-bold text-white shadow-[0_6px_18px_rgba(240,0,135,0.22)] transition-all active:scale-[0.98]"
               >
-                Create Account
+                {busy ? "Creating account…" : "Create Account"}
               </Button>
             </div>
 
           </form>
+
+          <a className="mt-2 text-center text-sm font-semibold text-pink-700" href="/login">Already have an account? Log in</a>
 
           {/* Footer */}
           <div className="mt-2 flex shrink-0 items-center justify-center gap-1.5">

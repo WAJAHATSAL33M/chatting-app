@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { coupleFirebase } from "../couple/firebase";
+import { LoginScreen } from "./all-components/full-screens/LoginScreen";
 import {
   ArrowLeft, Bell, MessageCircle,
   Heart, Phone,
@@ -36,6 +39,7 @@ type AppTab =
   | "chat"
   | "separation"
   | "kyc"
+  | "login"
   | "signup"
   | "notifications";
 
@@ -46,6 +50,7 @@ const paths: Record<AppTab, string> = {
   profile: "/profile",
   settings: "/settings",
   signup: "/signup",
+  login: "/login",
   notifications: "/notifications",
   kyc: "/verification",
   separation: "/separation",
@@ -133,7 +138,32 @@ function BottomNavigation({
 }
 
 function AppContent() {
-  const { state } = useApp();
+  const { state, setState } = useApp();
+  const [auth] = useState(() => coupleFirebase()?.auth ?? null);
+  const [authReady, setAuthReady] = useState(!auth);
+  useEffect(() => {
+    if (!auth) return;
+    return onAuthStateChanged(auth, (account) => {
+      if (account) {
+        const email = account.email ?? "";
+        const username = email.split("@")[0] || account.uid;
+        setState((previous) => ({
+          ...previous,
+          currentUserId: account.uid,
+          users: previous.users.some((user) => user.id === account.uid) ? previous.users : [
+            ...previous.users, {
+              id: account.uid, email, username, fullName: account.displayName || username,
+              phone: account.phoneNumber ?? "", gender: "male", kycStatus: "none",
+              privacyHideName: false, privacyHidePhoto: false, relationState: "single",
+            },
+          ],
+        }));
+      } else {
+        setState((previous) => ({ ...previous, currentUserId: null }));
+      }
+      setAuthReady(true);
+    });
+  }, [auth, setState]);
 
   const [location, setLocation] = useState(readLocation);
   const { tab: currentTab, contact: selectedContact } = location;
@@ -186,8 +216,12 @@ function AppContent() {
     setLocation({ tab, contact, settingsPath: "" });
   };
 
-  if (!state.currentUserId || currentTab === "signup") {
-    return <SignUpScreen onComplete={() => setCurrentTab("home")} />;
+  if (!authReady) return <main role="status" className="p-6">Loading Jaanify…</main>;
+  if (currentTab === "signup") {
+    return <SignUpScreen auth={auth} onComplete={() => setCurrentTab("home")} />;
+  }
+  if (!state.currentUserId || currentTab === "login") {
+    return <LoginScreen auth={auth} onComplete={() => setCurrentTab("home")} />;
   }
 
   const openSettings = (path = "") => {
@@ -342,7 +376,11 @@ function AppContent() {
             onNavigateSeparation={() => setCurrentTab("separation")}
             onNavigateKyc={() => setCurrentTab("kyc")}
             onNavigateNotifications={() => { setUnread(false); setCurrentTab("notifications"); }}
-            onSignOut={() => setCurrentTab("signup")}
+            onSignOut={() => {
+                if (auth) void signOut(auth).catch(() => setChatNotice("Could not sign out. Please try again."));
+                else setState((previous) => ({ ...previous, currentUserId: null }));
+                setCurrentTab("login");
+              }}
           />
         )}
       </div>
