@@ -21,7 +21,7 @@ import {
 
 import { ChatPinScreen, readChatPreferences } from "./chat/ChatPrivacy";
 import type { ChatPreferences } from "./chat/ChatPrivacy";
-import { ChatConversationScreen } from "./all-components/full-screens/ChatConversationScreen";
+import { ChatConversationScreen, DEFAULT_CHAT_MESSAGES } from "./all-components/full-screens/ChatConversationScreen";
 import type { Message } from "./all-components/full-screens/ChatConversationScreen";
 import { ProfileScreen } from "./all-components/full-screens/ProfileScreen";
 import { SeparationScreen } from "./all-components/full-screens/SeparationScreen";
@@ -257,6 +257,23 @@ function AppContent() {
       archived={Boolean(entry.archived)} locked={Boolean(entry.lock)}
       initialHistory={histories[historyKey]}
       onHistoryChange={(messages) => setHistories((previous) => ({ ...previous, [historyKey]: messages }))}
+      voiceForwardTargets={chats.flatMap((chat) => {
+        const target = chat.username ?? chat.name;
+        return chat.type === "system" || target === id || preferences[target]?.lock ? [] : [{ id: target, name: chat.name }];
+      })}
+      onForwardVoice={(target, message) => {
+        const targetKey = account + ":" + target;
+        setHistories((previous) => {
+          const history = previous[targetKey] ?? DEFAULT_CHAT_MESSAGES;
+          return { ...previous, [targetKey]: [...history, {
+            id: Math.max(Date.now(), (history.at(-1)?.id ?? 0) + 1),
+            type: "voice", outgoing: true, fileUrl: message.fileUrl,
+            fileName: message.fileName, duration: message.duration, waveform: message.waveform,
+            time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+            status: "sent",
+          }] };
+        });
+      }}
       onArchive={() => {
         if (!saveChat(id, { ...entry, archived: !entry.archived })) return false;
         handleBackToHome();

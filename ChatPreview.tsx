@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { AppState, BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import {
+  RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync,
+  useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState,
+} from 'expo-audio';
+import type { AudioPlayer } from 'expo-audio';
+import { listVoiceNotes, removeVoiceDraft, saveVoiceNote } from './native/VoiceNoteStore';
+import type { GestureResponderEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { readSeparation } from './SeparationState';
@@ -32,7 +39,6 @@ const initialMessages: Record<ContactId, Message[]> = {
   partner: [
     { id: 'p1', text: 'Did you get a chance to check the weekend plans?', time: '7:58 PM' },
     { id: 'p2', text: 'Yes, dinner at 8 works for me 💜', time: '8:04 PM', mine: true },
-    { id: 'p3', text: '', seconds: 12, time: '8:05 PM' },
     { id: 'p4', text: 'I’ll meet you there.', time: '8:07 PM', mine: true },
   ],
   ayesha: [
@@ -71,55 +77,82 @@ function routePath(route: Route) {
   return '/chats' + (params.size ? '?' + params.toString() : '');
 }
 
-const bars = [5, 12, 20, 7, 12, 16, 6, 12, 13, 19, 6];
-const durationLabel = (seconds: number) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+const durationLabel = (seconds: number) =>
+  String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
 
-function Wave({ progress = 0 }: { progress?: number }) {
-  return <View style={style.wave} accessible={false}>{bars.map((height, index) =>
-    <View key={index} style={[style.bar, { height, opacity: progress && index / bars.length > progress ? 0.38 : 1 }]} />
-  )}</View>;
-}
+let activePlayer: AudioPlayer | undefined;
 
 function Voice({ seconds, uri }: { seconds: number; uri?: string }) {
-  const [elapsed, setElapsed] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const player = useRef<HTMLAudioElement | null>(null);
+  const player = useAudioPlayer(uri ?? null, { updateInterval: 100 });
+  const status = useAudioPlayerStatus(player);
+  const [speed, setSpeed] = useState(1);
+  const [played, setPlayed] = useState(false);
+  const [error, setError] = useState('');
+  const duration = status.duration || seconds;
+  const progress = duration ? Math.min(1, status.currentTime / duration) : 0;
   useEffect(() => {
-    if (!playing) return;
-    const timer = setInterval(() => setElapsed(previous => {
-      if (previous + 1 <= seconds) return previous + 1;
-      return previous;
-    }), 1000);
-    return () => clearInterval(timer);
-  }, [playing, seconds]);
-  useEffect(() => {
-    if (elapsed >= seconds) {
-      setPlaying(false);
-      setElapsed(0);
-    }
-  }, [elapsed, seconds]);
-  useEffect(() => () => player.current?.pause(), []);
+    if (status.didJustFinish && activePlayer === player) player.setActiveForLockScreen(false);
+  }, [player, status.didJustFinish]);
+  useEffect(() => () => {
+    if (activePlayer === player) activePlayer = undefined;
+  }, [player]);
 
   async function toggle() {
-    if (playing) {
-      player.current?.pause();
-      setPlaying(false);
-      return;
-    }
-    if (Platform.OS === 'web' && uri) {
-      player.current ??= new Audio(uri);
-      try { await player.current.play(); } catch { return; }
-    }
-    setPlaying(true);
+    if (!uri) return;
+    if (status.playing) { player.pause(); return; }
+    try {
+      setError('');
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' });
+      if (activePlayer !== player) {
+        activePlayer?.pause();
+        activePlayer?.setActiveForLockScreen(false);
+      }
+      activePlayer = player;
+      if (status.didJustFinish || progress >= 1) await player.seekTo(0);
+      player.setActiveForLockScreen(true, { title: "Jaanify voice note" });
+      player.play();
+      setPlayed(true);
+    } catch { setError('Could not play this voice note.'); }
   }
 
-  return <View style={style.voice}>
-    <Pressable accessibilityRole="button" accessibilityLabel={playing ? 'Pause voice message' : 'Play voice message'} onPress={toggle} hitSlop={6}>
-      <Icon name={playing ? 'pause' : 'play'} color={ink} size={22} />
-    </Pressable>
-    <Wave progress={playing ? elapsed / seconds : 0} />
-    <Text style={style.small}>{durationLabel(playing ? seconds - elapsed : seconds)}</Text>
+  return <View>
+    <View style={style.voice}>
+      <Pressable accessibilityRole="button" accessibilityLabel={status.playing ? 'Pause voice message' : 'Play voice message'} onPress={toggle} hitSlop={6} disabled={!uri}>
+        <Icon name={status.playing ? 'pause' : 'play'} color={ink} size={22} />
+      </Pressable>
+      <View style={{ flex: 1, minWidth: 42 }}>
+        <View accessible accessibilityRole="adjustable" accessibilityLabel="Voice note playback position"
+          accessibilityValue={{ min: 0, max: Math.ceil(duration), now: Math.floor(status.currentTime) }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={({ nativeEvent }) => {
+            const offset = nativeEvent.actionName === 'increment' ? 5 : -5;
+            void player.seekTo(Math.min(duration, Math.max(0, status.currentTime + offset))).catch(() => setError('Could not seek.'));
+          }}>
+          <VoiceSeek progress={progress} onSeek={(ratio) => {
+            void player.seekTo(ratio * duration).catch(() => setError('Could not seek.'));
+          }} />
+        </View>
+        <Text style={style.small}>{durationLabel(status.playing ? status.currentTime : duration)}{played ? ' · Played' : ''}</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Playback speed ${speed}x`} onPress={() => {
+        const next = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
+        player.setPlaybackRate(next);
+        setSpeed(next);
+      }} hitSlop={6}><Text style={style.small}>{speed}x</Text></Pressable>
+    </View>
+    {!!error && <Text accessibilityLiveRegion="polite" style={style.small}>{error}</Text>}
   </View>;
+}
+
+function VoiceSeek({ progress, onSeek }: { progress: number; onSeek: (ratio: number) => void }) {
+  const [width, setWidth] = useState(0);
+  return <Pressable accessible={false} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+    onPress={(event) => { if (width) onSeek(Math.min(1, Math.max(0, event.nativeEvent.locationX / width))); }}
+    style={{ minHeight: 28, justifyContent: 'center' }}>
+    <View pointerEvents="none" style={{ height: 4, borderRadius: 2, backgroundColor: '#e5d9e0' }}>
+      <View style={{ height: 4, borderRadius: 2, backgroundColor: '#be185d', width: `${progress * 100}%` }} />
+    </View>
+  </Pressable>;
 }
 
 function Secondary({ label, icon, onPress }: { label: string; icon?: IconName; onPress: () => void }) {
@@ -186,9 +219,19 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
   const [reported, setReported] = useState(false);
   const [online, setOnline] = useState(() => Platform.OS !== 'web' || navigator.onLine);
   const [recordingError, setRecordingError] = useState('');
-  const recorder = useRef<MediaRecorder | null>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const recordingActive = useRef(false);
+  const audioRecorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true }, (status) => {
+    if (status.hasError) setRecordingError(status.error ?? 'Voice recording stopped.');
+  });
+  const captureStatus = useAudioRecorderState(audioRecorder, 100);
+  const [meterSamples, setMeterSamples] = useState<number[]>([]);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [holdingVoice, setHoldingVoice] = useState(false);
+  const heldMic = useRef<{ x: number; y: number } | null>(null);
+  const handsFreeRequested = useRef(false);
+  const voiceOperation = useRef(false);
+  const recordingReady = useRef(false);
+  const recordingRequest = useRef<symbol | null>(null);
+  const draftUri = useRef<string | undefined>(undefined);
   const mediaUrls = useRef(new Set<string>());
   const list = useRef<ScrollView>(null);
   const sequence = useRef(0);
@@ -212,14 +255,6 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
     }
   }
 
-  function stopCapture() {
-    recordingActive.current = false;
-    if (recorder.current?.state === 'recording') recorder.current.stop();
-    stream.current?.getTracks().forEach(track => track.stop());
-    stream.current = null;
-    recorder.current = null;
-  }
-
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const restore = () => { setMenu(false); setRoute(readRoute(entry)); };
@@ -231,17 +266,45 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
       window.removeEventListener('popstate', restore);
       window.removeEventListener('online', status);
       window.removeEventListener('offline', status);
-      stopCapture();
       mediaUrls.current.forEach(url => URL.revokeObjectURL(url));
     };
   }, [entry]);
 
   useEffect(() => {
-    if (view !== 'record') return;
-    const started = Date.now();
-    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 250);
-    return () => { clearInterval(timer); stopCapture(); };
-  }, [view]);
+    if (!captureStatus.isRecording || captureStatus.metering === undefined) return;
+    const level = Math.max(3, (Math.max(-60, Math.min(0, captureStatus.metering)) + 60) / 60 * 27);
+    setMeterSamples(previous => [...previous.slice(-23), level]);
+  }, [captureStatus.isRecording, captureStatus.durationMillis, captureStatus.metering]);
+
+  useEffect(() => {
+    let mounted = true;
+    void listVoiceNotes().then(notes => {
+      if (!mounted) return;
+      setMessages(previous => {
+        const next = { ...previous };
+        for (const note of notes) {
+          const id = ids.find(candidate => candidate === note.contact);
+          if (id && !next[id].some(message => message.id === note.id)) {
+            next[id] = [...next[id], { id: note.id, time: note.time, text: '', seconds: note.seconds, audio: note.audio, mine: true }];
+          }
+        }
+        return next;
+      });
+    }).catch(() => { if (mounted) setRecordingError('Local voice storage is unavailable in this build.'); });
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' && recordingReady.current && audioRecorder.isRecording) audioRecorder.pause();
+    });
+    return () => {
+      mounted = false;
+      recordingRequest.current = null;
+      subscription.remove();
+      if (recordingReady.current) {
+        recordingReady.current = false;
+        void audioRecorder.stop().then(() => removeVoiceDraft(audioRecorder.uri)).catch(() => {});
+      }
+      try { removeVoiceDraft(draftUri.current); } catch { /* The OS can reclaim the cache. */ }
+    };
+  }, [audioRecorder]);
 
   useEffect(() => {
     if (!offline) {
@@ -258,7 +321,8 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
     else if (view === 'new' || view === 'system') go(base);
     else if (view === 'info' || view === 'share') go({ view: 'thread' });
     else if (view === 'shared') go({ view: 'info' });
-    else if (view === 'review' || view === 'record' || view === 'photo') go({ view: 'share' });
+    else if (view === 'record' || view === 'review') void discardVoice();
+    else if (view === 'photo') go({ view: 'share' });
     else navigate('home');
   }
 
@@ -308,33 +372,128 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
     picker.click();
   }
 
-  async function startRecording() {
-    setSeconds(0);
-    setAudio(undefined);
+  async function startRecording(mode: "hold" | "hands-free" = "hands-free") {
+    if (voiceOperation.current || recordingReady.current || archived) return;
+    handsFreeRequested.current = mode === "hands-free";
+    const request = Symbol();
+    recordingRequest.current = request;
+    voiceOperation.current = true;
+    setVoiceBusy(true);
     setRecordingError('');
-    go({ view: 'record' });
-    if (Platform.OS !== 'web' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return;
-    recordingActive.current = true;
     try {
-      const input = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!recordingActive.current) { input.getTracks().forEach(track => track.stop()); return; }
-      stream.current = input;
-      const capture = new MediaRecorder(input);
-      const chunks: Blob[] = [];
-      capture.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-      capture.onstop = () => {
-        if (!chunks.length) return;
-        const url = URL.createObjectURL(new Blob(chunks, { type: capture.mimeType }));
-        mediaUrls.current.add(url);
-        setAudio(url);
-      };
-      recorder.current = capture;
-      capture.start();
+      const permission = await requestRecordingPermissionsAsync();
+      if (recordingRequest.current !== request) return;
+      if (!permission.granted) {
+        setRecordingError('Allow microphone access to record a voice note.');
+        return;
+      }
+      activePlayer?.pause();
+      await setAudioModeAsync({ allowsRecording: true, interruptionMode: 'doNotMix', playsInSilentMode: true });
+      await audioRecorder.prepareToRecordAsync();
+      if (recordingRequest.current !== request) {
+        await audioRecorder.stop();
+        removeVoiceDraft(audioRecorder.uri);
+        return;
+      }
+      recordingReady.current = true;
+      setMeterSamples([]);
+      setSeconds(0);
+      audioRecorder.record();
+      if (handsFreeRequested.current) go({ view: 'record' });
+      else setHoldingVoice(true);
     } catch {
-      stream.current?.getTracks().forEach(track => track.stop());
-      stream.current = null;
-      if (recordingActive.current) setRecordingError('Microphone unavailable. You can review a sample recording.');
+      recordingReady.current = false;
+      await audioRecorder.stop().then(() => removeVoiceDraft(audioRecorder.uri)).catch(() => {});
+      setRecordingError('Could not start voice recording.');
+    } finally {
+      voiceOperation.current = false;
+      setVoiceBusy(false);
     }
+  }
+
+  function beginVoiceHold(event: GestureResponderEvent) {
+    heldMic.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+    void startRecording("hold");
+  }
+
+  function endVoiceHold(action: "send" | "discard") {
+    if (!heldMic.current) return;
+    heldMic.current = null;
+    setHoldingVoice(false);
+    if (voiceOperation.current) {
+      recordingRequest.current = null;
+      return;
+    }
+    void finishVoice(action);
+  }
+
+  function moveVoiceHold(event: GestureResponderEvent) {
+    const origin = heldMic.current;
+    if (!origin) return;
+    const left = origin.x - event.nativeEvent.pageX;
+    const up = origin.y - event.nativeEvent.pageY;
+    if (left > 52 && left > up) endVoiceHold("discard");
+    else if (up > 52 && up > left) {
+      heldMic.current = null;
+      handsFreeRequested.current = true;
+      setHoldingVoice(false);
+      if (recordingReady.current) go({ view: 'record' });
+    }
+  }
+
+  async function finishVoice(action: 'review' | 'send' | 'discard') {
+    if (voiceOperation.current) return;
+    voiceOperation.current = true;
+    setVoiceBusy(true);
+    setRecordingError('');
+    try {
+      let uri = draftUri.current;
+      let length = seconds;
+      if (recordingReady.current) {
+        length = Math.round(audioRecorder.getStatus().durationMillis / 1000);
+        await audioRecorder.stop();
+        recordingReady.current = false;
+        await setAudioModeAsync({ allowsRecording: false });
+        uri = audioRecorder.uri ?? undefined;
+        draftUri.current = uri;
+        setSeconds(length);
+      }
+      if (action === 'review' && uri) {
+        setAudio(uri);
+        go({ view: 'review' });
+        return;
+      }
+      if (action === 'send' && uri) {
+        const time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        const note = await saveVoiceNote(contact, time, Math.max(1, length), uri);
+        setMessages(previous => ({ ...previous, [contact]: [...previous[contact], { ...note, text: '', mine: true }] }));
+      } else if (action !== 'discard') {
+        setRecordingError('No voice recording was saved.');
+      }
+      draftUri.current = undefined;
+      setAudio(undefined);
+      try { removeVoiceDraft(uri); } catch { /* The OS can reclaim the cache. */ }
+      go({ view: action === 'send' ? 'thread' : 'share' }, true);
+    } catch {
+      if (draftUri.current) {
+        setAudio(draftUri.current);
+        go({ view: 'review' });
+      }
+      setRecordingError('Could not finish this voice note. Try again or discard it.');
+    } finally {
+      voiceOperation.current = false;
+      setVoiceBusy(false);
+    }
+  }
+
+  async function discardVoice() { await finishVoice('discard'); }
+
+  function toggleVoiceRecording() {
+    if (voiceOperation.current || !recordingReady.current) return;
+    try {
+      if (audioRecorder.isRecording) audioRecorder.pause();
+      else audioRecorder.record();
+    } catch { setRecordingError('Could not change the recording state.'); }
   }
 
   function editSearch(text: string) { go({ query: text }, true); }
@@ -444,7 +603,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
                 </Pressable>}
                 {message.seconds ? <Voice seconds={message.seconds} uri={message.audio} /> : null}
                 {!!message.text && <Text style={style.message}>{message.text}</Text>}
-                <Text style={style.time}>{message.queued ? 'Waiting to send' : message.time}</Text>
+                <Text style={style.time}>{message.queued ? 'Waiting to send' : message.audio && message.mine ? message.time + ' · Saved locally' : message.time}</Text>
               </View>)}
             </>}
             {view === 'share' && <>
@@ -452,7 +611,7 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
               <View style={style.card}>
                 <ChatRow title="Photo library" subtitle="Pick an existing photo" icon="gallery" onPress={() => { setPhoto(''); setCaption(''); go({ view: 'photo' }); }} />
                 <ChatRow title="Camera" subtitle="Take a new photo" icon="camera" divided onPress={() => chooseImage(true)} />
-                <ChatRow title="Voice message" subtitle="Record an audio message" icon="mic" divided onPress={startRecording} />
+                <ChatRow title="Voice message" subtitle="Record an audio message" icon="mic" divided onPress={() => void startRecording()} />
               </View>
               <View style={style.actions}><Secondary label="Cancel" onPress={back} /></View>
             </>}
@@ -468,22 +627,29 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
               </View>
             </>}
             {view === 'record' && <>
-              <Hero icon="mic" title="Recording voice message" subtitle={person.title} />
-              <View style={style.recordCard}><Text style={style.label}>{durationLabel(seconds)}</Text><Wave /></View>
-              {!!recordingError && <Text accessibilityLiveRegion="polite" style={style.body}>{recordingError}</Text>}
+              <Hero icon="mic" title={captureStatus.isRecording ? 'Recording voice' : 'Recording paused'} subtitle={person.title} />
+              <View style={style.recordCard}>
+                <Text style={style.label}>{durationLabel(captureStatus.durationMillis / 1000)}</Text>
+                <View style={style.wave}>{meterSamples.map((height, index) => <View key={index} style={[style.bar, { height }]} />)}</View>
+              </View>
               <View style={style.actions}>
-                <Primary label="Stop and review" icon="stop" onPress={() => { stopCapture(); setSeconds(value => Math.max(1, value)); go({ view: 'review' }); }} />
-                <Secondary label="Discard recording" onPress={() => { setAudio(undefined); go({ view: 'share' }); }} />
+                <Secondary label={captureStatus.isRecording ? 'Pause recording' : 'Resume recording'} onPress={toggleVoiceRecording} />
+                <Secondary label="Listen before sending" onPress={() => void finishVoice('review')} />
+                <Primary label="Send voice message" icon="send" onPress={() => void finishVoice('send')} />
+                <Secondary label="Discard recording" onPress={discardVoice} />
               </View>
             </>}
             {view === 'review' && <>
               <Hero icon="mic" title="Listen before sending" subtitle={person.title} />
-              <View style={style.reviewCard}><Voice seconds={seconds || 12} uri={audio} /></View>
+              <View style={style.reviewCard}>{audio && <Voice seconds={seconds} uri={audio} />}</View>
               <View style={style.actions}>
-                <Primary label="Send voice message" icon="send" onPress={() => send({ text: '', seconds: seconds || 12, audio })} />
-                <Secondary label="Discard recording" onPress={() => { setAudio(undefined); go({ view: 'share' }); }} />
+                <Primary label="Send voice message" icon="send" onPress={() => void finishVoice('send')} />
+                <Secondary label="Discard recording" onPress={discardVoice} />
               </View>
             </>}
+            {!!recordingError && ['share', 'thread', 'record', 'review'].includes(view) && (
+              <Text accessibilityLiveRegion="polite" style={style.body}>{recordingError}</Text>
+            )}
             {view === 'info' && <>
               {partnerRow}
               <View style={style.card}>
@@ -513,9 +679,21 @@ export function ChatPreview({ entry, navigate }: { entry?: OpenChat; navigate: N
           </ScrollView>
           {isThread && !archived && <View style={style.composerWrap}><View style={style.composer}>
             <Pressable accessibilityRole="button" accessibilityLabel="Share in chat" style={style.tool} onPress={() => go({ view: 'share' })}><Icon name="attachment" color={purple} size={21} /></Pressable>
-            <TextInput accessibilityLabel="Write a message" placeholder="Write a message" placeholderTextColor={muted} value={drafts[contact] ?? ''} onChangeText={text => setDrafts(previous => ({ ...previous, [contact]: text }))} onSubmitEditing={sendText} style={style.input} />
-            {!offline && <Pressable accessibilityRole="button" accessibilityLabel="Record voice message" style={style.tool} onPress={startRecording}><Icon name="mic" color={purple} size={20} /></Pressable>}
-            <Pressable accessibilityRole="button" accessibilityLabel="Send message" style={style.tool} onPress={sendText}><Icon name="send" color={purple} size={20} /></Pressable>
+            {holdingVoice ? <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={style.label}>{durationLabel(captureStatus.durationMillis / 1000)}</Text>
+              <View style={[style.wave, { overflow: 'hidden', flex: 1 }]}>
+                {meterSamples.map((height, index) => <View key={index} style={[style.bar, { height }]} />)}
+              </View>
+            </View> : <TextInput accessibilityLabel="Write a message" placeholder="Write a message" placeholderTextColor={muted} value={drafts[contact] ?? ''} onChangeText={text => setDrafts(previous => ({ ...previous, [contact]: text }))} onSubmitEditing={sendText} style={style.input} />}
+            {(drafts[contact] ?? '').trim()
+              ? <Pressable accessibilityRole="button" accessibilityLabel="Send message" style={style.tool} onPress={sendText}><Icon name="send" color={purple} size={20} /></Pressable>
+              : <View accessible accessibilityRole="button" accessibilityLabel="Record voice message"
+                accessibilityHint="Hold to record, slide left to cancel, or slide up for hands-free."
+                accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={() => void startRecording()}
+                onStartShouldSetResponder={() => !voiceOperation.current}
+                onResponderGrant={beginVoiceHold} onResponderMove={moveVoiceHold}
+                onResponderRelease={() => endVoiceHold("send")} onResponderTerminate={() => endVoiceHold("discard")}
+                style={style.tool}><Icon name="mic" color={purple} size={20} /></View>}
           </View></View>}
         </View>
         <View style={style.footerBacking}><View style={style.footer}>
