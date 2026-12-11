@@ -9,19 +9,14 @@ import { Button } from "../small-ui-parts/Button";
 import { Gender } from "../../data-structures/app-types";
 import { useApp } from "../../app-state/AppContext";
 
-import PhoneInput from "react-phone-number-input";
-import "react-phone-number-input/style.css";
-import flags from "react-phone-number-input/flags";
-
 interface SignUpFormData {
   fullName: string;
   username: string;
   email: string;
-  phone: string;
   gender: Gender;
 }
 
-export function SignUpScreen({ auth, onComplete }: { auth: Auth | null; onComplete: () => void }) {
+export function SignUpScreen({ auth, onComplete, onPhone }: { auth: Auth | null; onComplete: () => void; onPhone: () => void }) {
   const { state, setState } = useApp();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +26,6 @@ export function SignUpScreen({ auth, onComplete }: { auth: Auth | null; onComple
     fullName: "",
     username: "",
     email: "",
-    phone: "",
     gender: "male",
   });
 
@@ -40,7 +34,7 @@ export function SignUpScreen({ auth, onComplete }: { auth: Auth | null; onComple
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!form.phone || busy) return;
+    if (busy) return;
     setError("");
     setBusy(true);
     try {
@@ -51,7 +45,7 @@ export function SignUpScreen({ auth, onComplete }: { auth: Auth | null; onComple
         ...previous,
         currentUserId: id,
         users: [...previous.users.filter((user) => user.id !== id), {
-          ...form, id, email: account?.email ?? form.email, kycStatus: "none",
+          ...form, id, phone: "", email: account?.email ?? form.email, kycStatus: "none",
           privacyHideName: false, privacyHidePhoto: false, relationState: "single",
         }],
       }));
@@ -87,11 +81,11 @@ export function SignUpScreen({ auth, onComplete }: { auth: Auth | null; onComple
             />
 
             <h1 className="text-[27px] font-black tracking-tight text-[#24121D] sm:text-[32px]">
-              Jaanify
+              Sign up with email
             </h1>
 
             <p className="mt-1 text-xs font-medium text-gray-500 sm:text-sm">
-              Real connections. Genuine trust.
+Create your Jaanify account.
             </p>
 
           </div>
@@ -148,25 +142,6 @@ export function SignUpScreen({ auth, onComplete }: { auth: Auth | null; onComple
             {auth && <Input label="Password" type="password" autoComplete="new-password" minLength={6}
               value={password} onChange={(event) => setPassword(event.target.value)} required />}
 
-            {/* Phone Number */}
-            <div className="min-w-0">
-              <label htmlFor="signup-phone" className="mb-1 block text-xs font-bold text-[#352330] sm:text-sm">
-                Phone Number
-              </label>
-
-              <div className="jaanify-phone flex h-[43px] items-center rounded-xl border border-gray-200 bg-[#FFFAFC] px-3 focus-within:border-[#F00087] focus-within:ring-1 focus-within:ring-[#F00087]/20">
-                <PhoneInput
-                  id="signup-phone"
-                  required
-                  flags={flags}
-                  international
-                  defaultCountry="PK"
-                  value={form.phone}
-                  onChange={(value) => update("phone", value || "")}
-                />
-              </div>
-            </div>
-
             {/* Gender Selection */}
             <div>
               <label className="mb-1.5 block text-xs font-bold text-[#352330] sm:text-sm">
@@ -212,6 +187,8 @@ export function SignUpScreen({ auth, onComplete }: { auth: Auth | null; onComple
 
           </form>
 
+          <button type="button" disabled={busy} onClick={onPhone}
+            className="mt-2 min-h-10 text-center text-sm font-semibold text-pink-700">Use phone number instead</button>
           <a className="mt-2 text-center text-sm font-semibold text-pink-700" href="/login">Already have an account? Log in</a>
 
           {/* Footer */}
@@ -239,54 +216,6 @@ export function SignUpScreen({ auth, onComplete }: { auth: Auth | null; onComple
           margin-bottom: 0;
         }
 
-        .jaanify-page .jaanify-phone .PhoneInput {
-          display: flex;
-          align-items: center;
-          gap: 7px;
-          width: 100%;
-        }
-
-        .jaanify-page .jaanify-phone .PhoneInputCountry {
-          display: flex;
-          align-items: center;
-          flex-shrink: 0;
-          gap: 4px;
-        }
-
-        .jaanify-page .jaanify-phone .PhoneInputCountrySelect {
-          background: transparent;
-          border: none;
-        }
-
-        .jaanify-page .jaanify-phone .PhoneInputCountryIcon {
-          width: 20px;
-          height: 15px;
-        }
-
-        .jaanify-page .jaanify-phone .PhoneInputInput {
-          width: 100%;
-          min-width: 0;
-          border: none;
-          outline: none;
-          background: transparent;
-          color: #24121D;
-          font-size: 14px;
-        }
-
-        @media (max-height: 700px) {
-          .jaanify-card {
-            padding-top: 10px;
-            padding-bottom: 10px;
-          }
-
-          .jaanify-card form {
-            gap: 5px;
-          }
-
-          .jaanify-card > div:first-child {
-            margin-bottom: 5px;
-          }
-        }
       `}</style>
 
     </div>

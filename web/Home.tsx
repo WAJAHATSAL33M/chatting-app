@@ -14,7 +14,6 @@ import { CoupleSpace } from "../couple/CoupleSpace";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import { AppProvider, useApp } from "./app-state/AppContext";
 
-import { SignUpScreen } from "./all-components/full-screens/SignUpScreen";
 import { KycScreen } from "./all-components/full-screens/KycScreen";
 import { PartnerScreen } from "./all-components/full-screens/PartnerScreen";
 
@@ -219,10 +218,10 @@ function AppContent() {
 
   if (!authReady) return <main role="status" className="p-6">Loading Jaanify…</main>;
   if (currentTab === "signup") {
-    return <SignUpScreen auth={auth} onComplete={() => setCurrentTab("home")} />;
+    return <LoginScreen key="signup" signup auth={auth} onComplete={() => setCurrentTab("home")} />;
   }
   if (!state.currentUserId || currentTab === "login") {
-    return <LoginScreen auth={auth} onComplete={() => setCurrentTab("home")} />;
+    return <LoginScreen key="login" auth={auth} onComplete={() => setCurrentTab("home")} />;
   }
 
   const openSettings = (path = "") => {

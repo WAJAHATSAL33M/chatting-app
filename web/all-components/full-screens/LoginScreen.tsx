@@ -9,6 +9,8 @@ import PhoneInput, { isPossiblePhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
 import { Input } from "../small-ui-parts/Input";
 import { Button } from "../small-ui-parts/Button";
+import { SignUpScreen } from "./SignUpScreen";
+import { Mail, Smartphone } from "lucide-react";
 
 type LoginProps = { auth: Auth | null; onComplete: () => void };
 
@@ -25,7 +27,7 @@ function phoneError(error: unknown) {
   }
 }
 
-function PhoneLogin({ auth, onComplete, onEmail }: LoginProps & { onEmail: () => void }) {
+function PhoneLogin({ auth, onComplete, onEmail, signup }: LoginProps & { onEmail: () => void; signup: boolean }) {
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [challenge, setChallenge] = useState<ConfirmationResult | null>(null);
@@ -88,7 +90,7 @@ function PhoneLogin({ auth, onComplete, onEmail }: LoginProps & { onEmail: () =>
 
   return <>
     <h1 className="mt-3 text-center text-2xl font-black text-[#24121D]">
-      {challenge ? "Verify your number" : "Enter your phone number"}
+      {challenge ? "Verify your number" : signup ? "Sign up with phone" : "Log in with phone"}
     </h1>
     <p className="mb-5 mt-2 text-center text-sm text-gray-600">
       {challenge ? `Enter the six-digit code sent to ${phone}.` : "We’ll send you a six-digit code by SMS."}
@@ -181,21 +183,46 @@ function EmailLogin({ auth, onComplete, onPhone }: LoginProps & { onPhone: () =>
           <button type="button" disabled={busy || !auth || !email.trim()} onClick={() => void resetPassword()}
             className="min-h-10 text-sm font-semibold text-pink-700 disabled:text-gray-400">Forgot password?</button>
         </form>
-        <a className="mt-2 inline-block text-sm font-semibold text-pink-700" href="/signup">Create an account</a>
         <button type="button" disabled={busy} onClick={onPhone}
           className="mt-2 block min-h-10 text-sm font-semibold text-pink-700">Use phone number instead</button>
     </>
   );
 }
 
-export function LoginScreen(props: LoginProps) {
-  const [emailMode, setEmailMode] = useState(false);
+export function LoginScreen({ signup = false, ...props }: LoginProps & { signup?: boolean }) {
+  const [method, setMethod] = useState<"phone" | "email" | null>(null);
+
+  if (signup && method === "email") {
+    return <SignUpScreen {...props} onPhone={() => setMethod("phone")} />;
+  }
+
   return (
     <main className="flex min-h-[100dvh] items-center justify-center bg-[#FFF3F9] px-4 py-6">
       <section className="w-full max-w-md rounded-[26px] bg-white p-6 shadow-[0_15px_60px_rgba(220,0,110,0.12)] sm:p-9">
         <img className="mx-auto size-14 rounded-xl" src="/jaanify/brand-mark.webp" alt="Jaanify" />
-        {emailMode ? <EmailLogin {...props} onPhone={() => setEmailMode(false)} />
-          : <PhoneLogin {...props} onEmail={() => setEmailMode(true)} />}
+        {method === "email" && <EmailLogin {...props} onPhone={() => setMethod("phone")} />}
+        {method === "phone" && <PhoneLogin {...props} signup={signup} onEmail={() => setMethod("email")} />}
+        {!method && <>
+          <h1 className="mb-2 mt-4 text-center text-2xl font-black text-[#24121D]">
+            {signup ? "Create your Jaanify account" : "Log in to Jaanify"}
+          </h1>
+          <p className="mb-6 text-center text-sm text-gray-600">
+            {signup ? "Choose how you want to sign up." : "Choose how you signed up."}
+          </p>
+          <div className="grid gap-3">
+            <button type="button" onClick={() => setMethod("phone")}
+              className="flex min-h-14 items-center gap-3 rounded-xl border border-pink-200 bg-pink-50 px-4 text-left font-semibold text-[#9D0056]">
+              <Smartphone size={21} aria-hidden="true" /> Continue with phone number
+            </button>
+            <button type="button" onClick={() => setMethod("email")}
+              className="flex min-h-14 items-center gap-3 rounded-xl border border-pink-200 bg-white px-4 text-left font-semibold text-[#9D0056]">
+              <Mail size={21} aria-hidden="true" /> Continue with email
+            </button>
+          </div>
+        </>}
+        <a className="mt-5 block text-center text-sm font-semibold text-pink-700" href={signup ? "/login" : "/signup"}>
+          {signup ? "Already have an account? Log in" : "New to Jaanify? Sign up"}
+        </a>
       </section>
     </main>
   );
