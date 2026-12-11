@@ -210,14 +210,17 @@ function FeatureDetailScreen({
     setMemoryTitle(""); setMemoryDate(""); setMemoryFile(null); setMemoryPreview(""); setShowAdd(false);
   };
 
-  const heading = feature === "Important Dates" ? "Important Dates" : feature === "About Partner" ? "About My Partner" : feature === "Likes & Dislikes" ? "Likes & Dislikes" : "Our Memories";
+  const heading = feature === "About Partner" ? "About My Partner" : feature;
 
   return (
     <section className="rounded-[26px] border border-pink-100 bg-white shadow-md overflow-hidden">
-      <div className="flex items-center justify-between px-4 md:px-6 py-4 border-b border-pink-100 bg-gradient-to-r from-[#FFF0F7] to-white">
-        <button onClick={onBack} className="flex items-center gap-2 text-sm font-bold text-[#BE185D] hover:text-[#E00078]"><ArrowLeft size={19} /> Back to Partner Hub</button>
-        <h2 className="text-base md:text-xl font-black text-gray-900">{heading}</h2>
-        <span className="rounded-full bg-pink-100 text-[#BE185D] px-2.5 py-1 text-[10px] font-black">PREMIUM</span>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-4 py-3 border-b border-pink-100 bg-gradient-to-r from-[#FFF0F7] to-white md:px-6">
+        <button type="button" onClick={onBack} aria-label="Back to Partner Hub"
+          className="grid size-11 place-items-center justify-self-start rounded-full text-pink-700 hover:bg-pink-50">
+          <ArrowLeft size={19} aria-hidden="true" />
+        </button>
+        <h2 className="max-w-[42vw] text-center text-base font-black text-gray-900 md:text-xl">{heading}</h2>
+        <span className="justify-self-end rounded-full bg-pink-100 px-2 py-1 text-[10px] font-black text-pink-700">PREMIUM</span>
       </div>
       {featureNotice && (
         <div className="mx-4 mt-4 rounded-xl border border-pink-200 bg-[#FFF5FA] px-3 py-2 text-xs font-semibold text-[#9D174D]" role="status">
@@ -416,10 +419,12 @@ function PartnerScreen({ onBack, embedded = false }: PartnerScreenProps) {
             {/* EMPTY PARTNER PAGE PREVIEW */}
             <div className="flex items-center justify-between px-1">
               <button
+                type="button"
+                aria-label="Back to Partner Hub"
                 onClick={() => setShowEmptyPartnerPreview(false)}
-                className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-[#BE185D] shadow-sm border border-pink-100 hover:bg-pink-50"
+                className="grid size-11 place-items-center rounded-full bg-white text-pink-700 shadow-sm border border-pink-100 hover:bg-pink-50"
               >
-                <ChevronLeft size={17} /> Back to Couple Hub
+                <ArrowLeft size={19} aria-hidden="true" />
               </button>
               <span className="rounded-full bg-pink-100 px-3 py-1.5 text-[10px] font-black text-[#BE185D]">EMPTY STATE PREVIEW</span>
             </div>
