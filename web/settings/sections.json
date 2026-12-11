@@ -4,7 +4,7 @@
     {"title":"Account actions","items":[["deactivate","Deactivate Account","confirm"],["delete","Delete Account","confirm"]]}
   ]},
   {"id":"privacy","title":"Privacy & Security","description":"Visibility, messaging, and sign-in security","groups":[
-    {"title":"Audience","items":[["visibility","Profile Visibility","choice","Everyone","Contacts","Partner only"],["photos","Who Can See My Photos?","choice","Contacts","Partner only","Only me"],["messages","Who Can Message Me?","choice","Contacts","Everyone","Partner only"]]},
+    {"title":"Audience","items":[["visibility","Profile Visibility","choice","Everyone","Contacts","Partner only"],["photos","Who Can See My Photos?","choice","Contacts","Partner only","Only me"],["messages","Who Can Message Me?","choice","Contacts","Everyone","Partner only"],["hide-contact-number","Hide Contact Number","toggle"]]},
     {"title":"Activity","items":[["online","Online Status","toggle"],["last-seen","Last Seen","toggle"],["receipts","Read Receipts","toggle"]]},
     {"title":"Security","items":[["2fa","Two-Factor Authentication","service"],["sessions","Login Devices & Sessions","service"],["blocked","Blocked Users","service"]]}
   ]},

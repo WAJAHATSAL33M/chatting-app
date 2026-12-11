@@ -3,6 +3,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import emojiData from "emojibase-data/en/compact.json";
+import { useApp } from "../../app-state/AppContext";
+import { readSettings, settingEnabled } from "../../settings/preferences";
 import {
   ArrowLeft, Phone, Video, MoreVertical, Image as ImageIcon, FileText,
   Camera, Mic, Send, Smile, X, Play, Pause, Check, CheckCheck,
@@ -13,6 +15,7 @@ import {
 
 interface Contact {
   name: string;
+  username?: string;
   avatar: string;
   online: boolean;
   type: string;
@@ -68,6 +71,14 @@ export function ChatConversationScreen({
   contact,
   onBack, archived, locked, initialHistory, onHistoryChange, onArchive, onLock,
 }: ChatConversationScreenProps) {
+  const { state } = useApp();
+  const username = contact.username?.trim().replace(/^@/, "");
+  const contactAccount = username
+    ? state.users.find((user) => user.username.toLowerCase() === username.toLowerCase())
+    : undefined;
+  const contactNumber = contactAccount?.phone
+    ? settingEnabled(readSettings(contactAccount.id), "hide-contact-number") ? "Hidden" : contactAccount.phone
+    : "Not available";
   const [messages, setMessages] = useState<Message[]>(() => initialHistory ?? [
     {
       id: 1,
@@ -1523,15 +1534,7 @@ export function ChatConversationScreen({
                   {contact.name}
                 </h3>
 
-                <p className="text-sm mt-1">
-                  {contact.online ? (
-                    <span className="text-green-600 font-semibold">● Online</span>
-                  ) : (
-                    <span className="text-gray-500">
-                      {contact.lastSeen || "Last seen recently"}
-                    </span>
-                  )}
-                </p>
+                {contact.online && <p className="mt-1 text-sm font-semibold text-green-600">● Online</p>}
 
                 {contact.type === "partner" && (
                   <span className="mt-3 flex items-center gap-1.5 bg-green-50 text-green-700 border border-green-100 px-3 py-1.5 rounded-full text-xs font-bold">
@@ -1549,13 +1552,13 @@ export function ChatConversationScreen({
 
                 <div className="p-4 rounded-xl bg-[#FFF5FA]">
                   <p className="text-xs text-gray-500 mb-1">Phone number</p>
-                  <p className="text-sm font-semibold text-gray-500">Not available</p>
+                  <p className="text-sm font-semibold text-gray-700">{contactNumber}</p>
                 </div>
 
                 <div className="p-4 rounded-xl bg-[#FFF5FA]">
-                  <p className="text-xs text-gray-500 mb-1">Last Seen</p>
-                  <p className="text-sm font-semibold text-gray-900">
-                    {contact.online ? "Online now" : contact.lastSeen || "Not available"}
+                  <p className="text-xs text-gray-500 mb-1">Username</p>
+                  <p className="text-sm font-semibold text-gray-900 break-all">
+                    {username ? "@" + username : "Not available"}
                   </p>
                 </div>
 

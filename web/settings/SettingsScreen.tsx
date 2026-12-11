@@ -3,9 +3,8 @@ import { ArrowLeft, Bell, ChevronRight, CircleHelp, CreditCard, Settings, Shield
 import { useApp } from "../app-state/AppContext";
 import sections from "./sections.json";
 
-type Values = Record<string, string | boolean>;
+import { readSettings, settingEnabled, settingsStorageKey } from "./preferences";
 const icons = [UserRound, ShieldCheck, Bell, CreditCard, SlidersHorizontal, CircleHelp];
-const enabled = ["online", "last-seen", "receipts", "chat-alerts", "call-alerts", "partner-alerts"];
 const actionDetails: Record<string, string> = {
   deactivate: "Temporarily pause your account. Review how your profile, partnership, and subscription would be affected before continuing.",
   delete: "Request permanent account deletion. Review what happens to your account, shared content, and any active subscription before continuing.",
@@ -28,11 +27,8 @@ export function SettingsScreen({ path, navigate, onBack }: {
 }) {
   const { state, setState } = useApp();
   const user = state.users.find((person) => person.id === state.currentUserId);
-  const storageKey = "jaanify-settings:" + (user?.id ?? "guest");
-  const [values, setValues] = useState<Values>(() => {
-    try { return JSON.parse(localStorage.getItem(storageKey) ?? "{}") ?? {}; }
-    catch { return {}; }
-  });
+  const storageKey = settingsStorageKey(user?.id);
+  const [values, setValues] = useState(() => readSettings(user?.id));
   const [status, setStatus] = useState("");
   const [faqSearch, setFaqSearch] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -58,14 +54,18 @@ export function SettingsScreen({ path, navigate, onBack }: {
 
   function row(entry: string[], sectionPath: string) {
     const [key, label, type, initial] = entry;
-    const active = values[key] ?? enabled.includes(key);
+    const active = settingEnabled(values, key);
     return (
       <button key={key} type="button"
         role={type === "toggle" ? "switch" : undefined}
         aria-checked={type === "toggle" ? Boolean(active) : undefined}
         onClick={() => type === "toggle" ? save(key, !active) : open(type === "help" ? "help" : sectionPath + "/" + key)}
         className="flex min-h-13 w-full items-center gap-3 border-b border-pink-50 px-4 py-2.5 text-left last:border-b-0 hover:bg-pink-50">
-        <span className={`min-w-0 flex-1 text-sm font-semibold ${type === "confirm" ? "text-rose-700" : ""}`}>{label}</span>
+        <span className={`min-w-0 flex-1 text-sm font-semibold ${type === "confirm" ? "text-rose-700" : ""}`}>{label}
+          {key === "hide-contact-number" && <span className="mt-0.5 block text-xs font-normal text-gray-600">
+            Hide your phone number in Contact Info
+          </span>}
+        </span>
         {type === "toggle" ? (
           <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full ${active ? "bg-pink-700" : "bg-gray-300"}`}>
             <span className={`absolute top-0.5 size-5 rounded-full bg-white ${active ? "right-0.5" : "left-0.5"}`} />
