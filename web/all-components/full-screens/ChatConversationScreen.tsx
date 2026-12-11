@@ -150,6 +150,13 @@ export function ChatConversationScreen({
   }, []);
 
   const [recentEmojis, setRecentEmojis] = useState<string[]>(["❤️", "😂", "👍"]);
+  const [viewingMedia, setViewingMedia] = useState<Message | null>(null);
+  const mediaViewer = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (viewingMedia && !mediaViewer.current?.open) mediaViewer.current?.showModal();
+  }, [viewingMedia]);
+
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -763,38 +770,24 @@ export function ChatConversationScreen({
       );
     }
 
-    if (message.type === "image" && message.fileUrl) {
+    if ((message.type === "image" || message.type === "video") && message.fileUrl) {
+      const isVideo = message.type === "video";
       return (
-        <div className="space-y-2">
-          <div className="overflow-hidden rounded-xl bg-pink-50 border border-pink-100">
-            <img
-              src={message.fileUrl}
-              alt={message.fileName || "Shared image"}
-              className="max-h-[340px] w-full object-cover"
-            />
-          </div>
-          <div className="flex items-center gap-2 text-sm text-gray-500">
-            <ImageIcon size={16} className="text-[#E00078]" />
-            <span className="truncate">{message.fileName || "Photo"}</span>
-          </div>
-        </div>
-      );
-    }
-
-    if (message.type === "video" && message.fileUrl) {
-      return (
-        <div className="space-y-2">
-          <video
-            src={message.fileUrl}
-            controls
-            playsInline
-            className="max-h-[340px] w-full rounded-xl bg-black"
-          />
-          <div className="flex items-center gap-2 text-sm text-gray-500">
-            <Video size={16} className="text-[#E00078]" />
-            <span className="truncate">{message.fileName || "Video"}</span>
-          </div>
-        </div>
+        <button type="button" aria-label={isVideo ? "View video" : "View photo"}
+          onClick={() => { setSelectedMessage(null); setViewingMedia(message); }}
+          className="relative block w-full overflow-hidden rounded-xl">
+          {isVideo ? <>
+            <video src={message.fileUrl} preload="metadata" muted playsInline aria-hidden="true"
+              className="pointer-events-none aspect-video w-full bg-black object-contain" />
+            <span className="pointer-events-none absolute inset-0 grid place-items-center">
+              <span className="grid size-10 place-items-center rounded-full bg-black/65 text-white">
+                <Play size={19} aria-hidden="true" />
+              </span>
+            </span>
+          </> : (
+            <img src={message.fileUrl} alt="" loading="lazy" className="max-h-[220px] w-full object-cover" />
+          )}
+        </button>
       );
     }
 
@@ -1071,7 +1064,9 @@ export function ChatConversationScreen({
           </span>
         </div>
 
-        {filteredMessages.map((message) => (
+        {filteredMessages.map((message) => {
+          const isMedia = Boolean(message.fileUrl) && (message.type === "image" || message.type === "video");
+          return (
           <div
             key={message.id}
             className={`flex ${
@@ -1079,7 +1074,9 @@ export function ChatConversationScreen({
             }`}
           >
             <div
-              className={`relative max-w-[90%] md:max-w-[68%] min-w-[125px] rounded-2xl p-4 shadow-sm ${
+              className={isMedia
+                ? "relative w-[224px] max-w-[76%]"
+                : `relative max-w-[90%] md:max-w-[68%] min-w-[125px] rounded-2xl p-4 shadow-sm ${
                 message.outgoing
                   ? "bg-[#FCE7F3] text-gray-900 rounded-br-sm border border-pink-100"
                   : "bg-white text-gray-900 rounded-bl-sm border border-gray-100"
@@ -1135,7 +1132,8 @@ export function ChatConversationScreen({
               {selectedMessage === message.id && renderMessageActions(message)}
             </div>
           </div>
-        ))}
+          );
+        })}
 
         <div ref={messagesEndRef} />
       </main>
@@ -1156,6 +1154,32 @@ export function ChatConversationScreen({
       )}
 
       {/* FORWARD CONFIRMATION */}
+      <dialog ref={mediaViewer} aria-label={viewingMedia?.type === "video" ? "Video viewer" : "Photo viewer"}
+        onClose={() => setViewingMedia(null)} onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        className="fixed inset-0 m-auto max-h-[94dvh] w-[calc(100%-24px)] max-w-5xl rounded-2xl bg-[#24121D] p-3 text-white backdrop:bg-black/80">
+        {viewingMedia && <div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <button type="button" onClick={() => downloadFile(viewingMedia)}
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-white/15 px-3 text-sm font-semibold">
+              <Download size={18} aria-hidden="true" /> Download
+            </button>
+            <button type="button" aria-label="Close media viewer" onClick={() => mediaViewer.current?.close()}
+              className="grid size-11 place-items-center rounded-full bg-white/15">
+              <X size={21} aria-hidden="true" />
+            </button>
+          </div>
+          {viewingMedia.type === "video" ? (
+            <video src={viewingMedia.fileUrl} controls playsInline preload="metadata"
+              className="mx-auto max-h-[calc(94dvh-80px)] max-w-full rounded-xl object-contain" />
+          ) : (
+            <img src={viewingMedia.fileUrl} alt="Shared photo"
+              className="mx-auto max-h-[calc(94dvh-80px)] max-w-full rounded-xl object-contain" />
+          )}
+        </div>}
+      </dialog>
+
       {forwardingMessage && (
         <div className="bg-white border-t border-pink-100 px-4 py-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
