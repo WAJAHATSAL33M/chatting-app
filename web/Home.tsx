@@ -146,13 +146,13 @@ function AppContent() {
     return onAuthStateChanged(auth, (account) => {
       if (account) {
         const email = account.email ?? "";
-        const username = email.split("@")[0] || account.uid;
+        const username = email.split("@")[0] || `member-${account.uid.slice(0, 8)}`;
         setState((previous) => ({
           ...previous,
           currentUserId: account.uid,
           users: previous.users.some((user) => user.id === account.uid) ? previous.users : [
             ...previous.users, {
-              id: account.uid, email, username, fullName: account.displayName || username,
+              id: account.uid, email, username, fullName: account.displayName || (email ? username : "Jaanify member"),
               phone: account.phoneNumber ?? "", gender: "male", kycStatus: "none",
               privacyHideName: false, privacyHidePhoto: false, relationState: "single",
             },
@@ -169,7 +169,8 @@ function AppContent() {
   const { tab: currentTab, contact: selectedContact } = location;
   const [unread, setUnread] = useState(true);
 
-  const account = state.users.find((user) => user.id === state.currentUserId)?.email ?? "preview";
+  const currentUser = state.users.find((user) => user.id === state.currentUserId);
+  const account = currentUser?.email || currentUser?.id || "preview";
   const storageKey = "jaanify-chat-preferences:" + account;
   const [savedChats, setSavedChats] = useState(() => ({ key: storageKey, items: readChatPreferences(storageKey) }));
   const preferences = savedChats.key === storageKey ? savedChats.items : readChatPreferences(storageKey);
