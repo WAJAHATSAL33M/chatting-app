@@ -111,14 +111,22 @@ export function ChatConversationScreen({
   const [emojiCategory, setEmojiCategory] = useState("Recent");
   const [emojiSearch, setEmojiSearch] = useState("");
   const [emojiLimit, setEmojiLimit] = useState(EMOJI_PAGE_SIZE);
-  const [keyboardViewport, setKeyboardViewport] = useState<{ height: number; top: number } | null>(null);
+  const [visibleViewport, setVisibleViewport] = useState<{ height: number; top: number; shortened: boolean } | null>(null);
 
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const sync = () => {
-      const keyboardOpen = viewport.scale === 1 && window.innerHeight - viewport.height > 70;
-      setKeyboardViewport(keyboardOpen ? { height: viewport.height, top: viewport.offsetTop } : null);
+      if (viewport.scale !== 1) {
+        setVisibleViewport(null);
+        return;
+      }
+
+      setVisibleViewport({
+        height: viewport.height,
+        top: viewport.offsetTop,
+        shortened: viewport.offsetTop + viewport.height < window.innerHeight - 1,
+      });
     };
     sync();
     viewport.addEventListener("resize", sync);
@@ -908,7 +916,7 @@ export function ChatConversationScreen({
 
   return (
     <div className="h-[100dvh] w-full bg-[#FFF5FA] flex flex-col overflow-hidden font-sans relative"
-      style={keyboardViewport ? { height: keyboardViewport.height, top: keyboardViewport.top } : undefined}>
+      style={visibleViewport ? { position: "fixed", insetInline: 0, height: visibleViewport.height, top: visibleViewport.top } : undefined}>
 
       {/* HEADER */}
       <header className="h-[76px] shrink-0 bg-white border-b border-pink-100 flex items-center justify-between px-3 md:px-6 z-20 shadow-sm">
@@ -1304,7 +1312,7 @@ export function ChatConversationScreen({
       )}
 
       {/* MESSAGE COMPOSER */}
-      <footer className={`shrink-0 bg-white px-3 pt-1 md:px-6 z-20 ${keyboardViewport ? "pb-1" : "pb-[max(0.25rem,env(safe-area-inset-bottom))]"}`}>
+      <footer className={`shrink-0 bg-white px-3 pt-1 md:px-6 z-20 focus-within:pb-0 ${visibleViewport?.shortened ? "pb-0" : "pb-[env(safe-area-inset-bottom)]"}`}>
         {isRecording ? (
           <div className="max-w-[1000px] mx-auto">
             <div className="flex items-center justify-between gap-3 bg-[#FFF5FA] border border-pink-100 rounded-2xl p-3">
