@@ -67,198 +67,16 @@ interface CallRecord {
 export const selfChat: ChatContact = {
   name: "Message yourself",
   username: "jaanify:self",
-  avatar: "/jaanify/ali.webp",
-  message: "Personal notes and files",
+  avatar: "/jaanify/brand-mark.webp",
+  message: "Notes on this browser",
   time: "",
   unread: 0,
   online: false,
   type: "self",
 };
 
-export const chats: ChatContact[] = [
-  selfChat,
-  {
-    name: "Ali & Hamna",
-    username: "ali_hamna",
-    avatar: "/jaanify/ali.webp",
-    message: "I love you ❤️",
-    time: "9:41 PM",
-    unread: 1,
-    online: true,
-    type: "partner",
-  },
-  {
-    name: "System",
-    avatar: "",
-    message: "Your KYC verification is complete!",
-    time: "Yesterday",
-    unread: 0,
-    online: false,
-    type: "system",
-  },
-  {
-    name: "Ayesha Khan",
-    username: "ayesha_khan",
-    avatar: "/jaanify/ayesha.webp",
-    message: "Ki haal hain?",
-    time: "Yesterday",
-    unread: 2,
-    online: true,
-    type: "normal",
-  },
-  {
-    name: "Ahmed Raza",
-    username: "ahmed_raza",
-    avatar: "/jaanify/usman.webp",
-    message: "Hey! How are you doing?",
-    time: "10:25 AM",
-    unread: 3,
-    online: false,
-    type: "normal",
-  },
-  {
-    name: "Sara Malik",
-    username: "sara_malik",
-    relationState: "recently_separated",
-    avatar: "/jaanify/sara.webp",
-    message: "Thank you so much 😊",
-    time: "9:15 AM",
-    unread: 1,
-    online: true,
-    type: "normal",
-  },
-  {
-    name: "Usman Ali",
-    username: "usman_ali",
-    avatar: "/jaanify/mudassir.webp",
-    message: "See you tomorrow!",
-    time: "Yesterday",
-    unread: 0,
-    online: false,
-    type: "normal",
-  },
-  {
-    name: "Fatima Noor",
-    username: "fatima_noor",
-    avatar: "/jaanify/namra.webp",
-    message: "That's amazing ❤️",
-    time: "Yesterday",
-    unread: 4,
-    online: true,
-    type: "normal",
-  },
-  {
-    name: "Hassan Ahmed",
-    username: "hassan_ahmed",
-    avatar: "/jaanify/usman.webp",
-    message: "Send me the details please.",
-    time: "Yesterday",
-    unread: 0,
-    online: false,
-    type: "normal",
-  },
-  {
-    name: "Zara Khan",
-    username: "zara_khan",
-    avatar: "/jaanify/sara.webp",
-    message: "Good morning! 🌸",
-    time: "Monday",
-    unread: 2,
-    online: true,
-    type: "normal",
-  },
-  {
-    name: "Bilal Shah",
-    username: "bilal_shah",
-    avatar: "/jaanify/mudassir.webp",
-    message: "Okay, sounds good!",
-    time: "Monday",
-    unread: 0,
-    online: false,
-    type: "normal",
-  },
-];
-
-const callHistory: CallRecord[] = [
-  {
-    id: 1,
-    name: "Hamna",
-    avatar: "/jaanify/hamna.webp",
-    type: "incoming",
-    media: "video",
-    time: "9:41 PM",
-    date: "Today",
-    duration: "12 min 34 sec",
-  },
-  {
-    id: 2,
-    name: "Ayesha Khan",
-    avatar: "/jaanify/ayesha.webp",
-    type: "outgoing",
-    media: "audio",
-    time: "6:20 PM",
-    date: "Today",
-    duration: "4 min 12 sec",
-  },
-  {
-    id: 3,
-    name: "Ahmed Raza",
-    avatar: "/jaanify/usman.webp",
-    type: "missed",
-    media: "audio",
-    time: "3:15 PM",
-    date: "Today",
-  },
-  {
-    id: 4,
-    name: "Sara Malik",
-    avatar: "/jaanify/sara.webp",
-    type: "incoming",
-    media: "audio",
-    time: "11:30 AM",
-    date: "Today",
-    duration: "8 min 05 sec",
-  },
-  {
-    id: 5,
-    name: "Usman Ali",
-    avatar: "/jaanify/mudassir.webp",
-    type: "outgoing",
-    media: "video",
-    time: "Yesterday",
-    date: "Yesterday",
-    duration: "2 min 48 sec",
-  },
-  {
-    id: 6,
-    name: "Fatima Noor",
-    avatar: "/jaanify/namra.webp",
-    type: "missed",
-    media: "video",
-    time: "Yesterday",
-    date: "Yesterday",
-  },
-  {
-    id: 7,
-    name: "Hassan Ahmed",
-    avatar: "/jaanify/usman.webp",
-    type: "incoming",
-    media: "audio",
-    time: "Yesterday",
-    date: "Yesterday",
-    duration: "6 min 21 sec",
-  },
-  {
-    id: 8,
-    name: "Zara Khan",
-    avatar: "/jaanify/sara.webp",
-    type: "outgoing",
-    media: "audio",
-    time: "Monday",
-    date: "Monday",
-    duration: "1 min 50 sec",
-  },
-];
+export const chats: ChatContact[] = [selfChat];
+const callHistory: CallRecord[] = [];
 
 export function ChatHomeScreen({
   preferences, chatNotice,
@@ -273,15 +91,6 @@ export function ChatHomeScreen({
   const [callSearch, setCallSearch] = useState("");
   const [showCallSearch, setShowCallSearch] = useState(false);
   const [selectedCall, setSelectedCall] = useState<CallRecord | null>(null);
-  const [showCouple, setShowCouple] = useState(() => {
-    try { return localStorage.getItem("jaanify-couple-card") !== "hidden"; }
-    catch { return true; }
-  });
-  const toggleCouple = () => {
-    setShowCouple(!showCouple);
-    try { localStorage.setItem("jaanify-couple-card", showCouple ? "hidden" : "shown"); }
-    catch { /* Keep the current choice for this visit. */ }
-  };
   const [chatSearch, setChatSearch] = useState("");
   const [folder, setFolder] = useState<"inbox" | "archived" | "locked">("inbox");
   const archivedCount = Object.values(preferences).filter((item) => item.archived && !item.lock).length;
@@ -291,8 +100,6 @@ export function ChatHomeScreen({
     setChatSearch("");
   };
 
-  const aliOnline = true;
-  const hamnaOnline = true;
 
   const filteredChats = chats.filter((chat) => {
     const entry = preferences[chat.username ?? chat.name];
@@ -388,63 +195,6 @@ export function ChatHomeScreen({
 
         {view === "chats" ? (
           <>
-            <section aria-label="Partner card" className="relative mb-3 shrink-0 rounded-2xl border border-pink-100 bg-white shadow-[0_4px_20px_rgb(224,0,120,0.06)] md:rounded-3xl">
-              <div id="chat-partner-card" hidden={!showCouple} className="relative rounded-2xl p-4 md:p-5">
-              <div className="flex items-center justify-between">
-                <div className="flex flex-col items-center flex-1">
-                  <div className="relative mb-1">
-                    <img
-                      src="/jaanify/ali.webp"
-                      alt="Ali"
-                      className="h-14 w-14 md:h-[76px] md:w-[76px] rounded-full object-cover border-[3px] border-white shadow-sm"
-                    />
-                    {aliOnline && (
-                      <span className="absolute bottom-0 right-0 h-4 w-4 md:h-5 md:w-5 rounded-full bg-[#16A34A] border-[3px] border-white shadow-sm" />
-                    )}
-                  </div>
-                  <h3 className="text-sm md:text-base font-extrabold text-gray-900">Ali</h3>
-                  <span className="mt-0.5 text-[10px] md:text-xs font-medium text-gray-500">Verified User</span>
-                </div>
-
-                <div className="flex flex-col items-center px-2">
-                  <Heart className="h-7 w-7 md:h-9 md:w-9 text-[#F00087] fill-[#F00087] mb-1" />
-                  <div className="bg-[#DCFCE7] text-[#16A34A] px-2.5 py-1 rounded-full flex items-center gap-1">
-                    <ShieldCheck className="h-3 w-3 md:h-3.5 md:w-3.5" />
-                    <span className="text-[10px] md:text-xs font-bold whitespace-nowrap">
-                      Verified Couple
-                    </span>
-                  </div>
-                  <span className="mt-1 text-[10px] md:text-xs font-semibold text-[#166534]">Exclusive Partner</span>
-                </div>
-
-                <div className="flex flex-col items-center flex-1">
-                  <div className="relative mb-1">
-                    <img
-                      src="/jaanify/hamna.webp"
-                      alt="Hamna"
-                      className="h-14 w-14 md:h-[76px] md:w-[76px] rounded-full object-cover border-[3px] border-white shadow-sm"
-                    />
-                    {hamnaOnline && (
-                      <span className="absolute bottom-0 right-0 h-4 w-4 md:h-5 md:w-5 rounded-full bg-[#16A34A] border-[3px] border-white shadow-sm" />
-                    )}
-                  </div>
-                  <h3 className="text-sm md:text-base font-extrabold text-gray-900">Hamna</h3>
-                  <span className="mt-0.5 text-[10px] md:text-xs font-medium text-gray-500">Verified User</span>
-                </div>
-              </div>
-                <button type="button" aria-label="Open Partner Hub" onClick={onNavigatePartner}
-                  className="absolute inset-0 rounded-2xl" />
-              </div>
-              <button type="button" aria-expanded={showCouple} aria-controls="chat-partner-card"
-                aria-label={showCouple ? "Hide Partner card" : "Show Partner card"} onClick={toggleCouple}
-                className={showCouple
-                  ? "absolute right-0 top-0 grid size-11 place-items-center rounded-full text-pink-700"
-                  : "flex min-h-11 w-full items-center justify-between rounded-2xl px-4 text-sm font-semibold text-pink-700"}>
-                {!showCouple && <span>Partner card</span>}
-                {showCouple ? <ChevronUp size={19} aria-hidden="true" /> : <ChevronDown size={19} aria-hidden="true" />}
-              </button>
-            </section>
-
             {/* CHAT SEARCH */}
             <div className="shrink-0 mb-3">
               <div className="flex items-center gap-2.5 rounded-xl border border-pink-100 bg-white px-4 py-3.5 shadow-[0_3px_14px_rgba(224,0,120,0.04)] focus-within:border-[#F00087] focus-within:ring-2 focus-within:ring-pink-100 transition">

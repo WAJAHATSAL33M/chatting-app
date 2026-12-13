@@ -5,17 +5,14 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { coupleFirebase } from "../couple/firebase";
 import { LoginScreen } from "./all-components/full-screens/LoginScreen";
 import {
-  ArrowLeft, Bell, MessageCircle,
+  MessageCircle,
   Heart, Phone,
   UserRound,
 } from "lucide-react";
 
 import { CoupleSpace } from "../couple/CoupleSpace";
-import { SettingsScreen } from "./settings/SettingsScreen";
 import { AppProvider, useApp } from "./app-state/AppContext";
 
-import { KycScreen } from "./all-components/full-screens/KycScreen";
-import { PartnerScreen } from "./all-components/full-screens/PartnerScreen";
 
 import {
   ChatHomeScreen, chats, selfChat,
@@ -24,10 +21,8 @@ import {
 
 import { ChatPinScreen, readChatPreferences } from "./chat/ChatPrivacy";
 import type { ChatPreferences } from "./chat/ChatPrivacy";
-import { ChatConversationScreen, DEFAULT_CHAT_MESSAGES } from "./all-components/full-screens/ChatConversationScreen";
+import { ChatConversationScreen } from "./all-components/full-screens/ChatConversationScreen";
 import type { Message } from "./all-components/full-screens/ChatConversationScreen";
-import { ProfileScreen } from "./all-components/full-screens/ProfileScreen";
-import { SeparationScreen } from "./all-components/full-screens/SeparationScreen";
 
 type AppTab =
   | "home"
@@ -166,7 +161,7 @@ function AppContent() {
 
   const [location, setLocation] = useState(readLocation);
   const { tab: currentTab, contact: selectedContact } = location;
-  const [unread, setUnread] = useState(true);
+  const [signOutError, setSignOutError] = useState(false);
 
   const currentUser = state.users.find((user) => user.id === state.currentUserId);
   const account = currentUser?.email || currentUser?.id || "preview";
@@ -224,72 +219,13 @@ function AppContent() {
     return <LoginScreen key="login" auth={auth} onComplete={() => setCurrentTab("home")} />;
   }
 
-  const openSettings = (path = "") => {
-    const url = path ? "/settings/" + path : "/settings";
-    if (window.location.pathname !== url) window.history.pushState(null, "", url);
-    setLocation({ tab: "settings", settingsPath: path, contact: undefined });
-  };
-
-  if (currentTab === "settings" && location.settingsPath.replace(/^\//, "") === "account/couple-profile") {
-    return <div className="flex h-[100dvh] w-full flex-col"><CoupleSpace profileOnly onBack={() => openSettings("account")} /></div>;
-  }
-
-  if (currentTab === "settings") {
-    return <SettingsScreen path={location.settingsPath} navigate={openSettings} onBack={() => setCurrentTab("profile")} />;
-  }
-
-  const handleOpenChat = (contact: ChatContact) => {
-    if (contact.type === "system") {
-      setUnread(false);
-      setCurrentTab("notifications");
-      return;
-    }
-    setCurrentTab("chat", contact);
-  };
-
   const handleBackToHome = () => setCurrentTab("home");
+  const profileOnly = currentTab === "settings" && location.settingsPath === "/account/couple-profile";
 
-  if (currentTab === "notifications") {
-    return (
-      <main className="h-[100dvh] overflow-y-auto bg-[#FFF5FA]">
-        <div className="mx-auto max-w-lg p-4">
-          <header className="mb-4 flex items-center gap-3">
-            <button type="button" aria-label="Back to chats" onClick={handleBackToHome}
-              className="grid size-11 place-items-center rounded-full bg-white"><ArrowLeft size={20} /></button>
-            <h1 className="text-xl font-bold">Notifications</h1>
-          </header>
-          <div className="space-y-2">
-            {[
-              { label: "Partner invitations", detail: "Review your pending invitations.", tab: "partner" },
-              { label: "Identity verification", detail: "View your verification status.", tab: "kyc" },
-            ].map((item) => (
-              <button key={item.tab} type="button" onClick={() => setCurrentTab(item.tab as AppTab)}
-                className="flex w-full items-center gap-3 rounded-2xl border border-pink-100 bg-white p-4 text-left">
-                <Bell size={20} className="shrink-0 text-pink-700" />
-                <span><strong className="block text-sm">{item.label}</strong><span className="text-sm text-gray-600">{item.detail}</span></span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </main>
-    );
-  }
-
-  if (currentTab === "kyc") {
-    return (
-      <KycScreen
-        onBack={() => setCurrentTab("profile")}
-        onComplete={() => setCurrentTab("profile")}
-      />
-    );
-  }
-
-  if (currentTab === "separation") {
-    return (
-      <SeparationScreen
-        onBack={() => setCurrentTab("profile")}
-      />
-    );
+  if (profileOnly) {
+    return <div className="flex h-[100dvh] w-full flex-col">
+      <CoupleSpace profileOnly onBack={() => setCurrentTab("profile")} />
+    </div>;
   }
 
   if (currentTab === "chat" && selectedContact) {
@@ -313,26 +249,10 @@ function AppContent() {
       contact={selectedContact} onBack={handleBackToHome}
       archived={Boolean(entry.archived)} locked={Boolean(entry.lock)}
       historyKey={historyKey} isSelf={isSelf}
-      initialHistory={histories[historyKey] ?? (isSelf ? readPersonalNotes(historyKey) : undefined)}
+      initialHistory={histories[historyKey] ?? readPersonalNotes(historyKey)}
       onHistoryChange={(messages) => setHistories((previous) => ({ ...previous, [historyKey]: messages }))}
-      forwardTargets={chats.flatMap((chat) => {
-        const target = chat.username ?? chat.name;
-        return chat.type === "system" || target === id || preferences[target]?.lock ? [] : [{ id: target, name: chat.name }];
-      })}
-      onForwardMessage={(target, message) => {
-        const targetKey = account + ":" + target;
-        setHistories((previous) => {
-          const targetIsSelf = target === selfChat.username;
-          const history = previous[targetKey] ?? (targetIsSelf ? readPersonalNotes(targetKey) : DEFAULT_CHAT_MESSAGES);
-          return { ...previous, [targetKey]: [...history, {
-            id: Math.max(Date.now(), (history.at(-1)?.id ?? 0) + 1),
-            type: message.type, text: message.text, outgoing: true, fileUrl: message.fileUrl,
-            fileName: message.fileName, fileSize: message.fileSize, sentAt: Date.now(), duration: message.duration, waveform: message.waveform,
-            time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
-            status: "sent",
-          }] };
-        });
-      }}
+      forwardTargets={[]}
+      onForwardMessage={() => {}}
       onArchive={() => {
         if (!saveChat(id, { ...entry, archived: !entry.archived })) return false;
         handleBackToHome();
@@ -354,34 +274,39 @@ function AppContent() {
             view={currentTab === "calls" ? "calls" : "chats"}
             onNavigateProfile={() => setCurrentTab("profile")}
             onNavigatePartner={() => setCurrentTab("partner")}
-            onOpenChat={handleOpenChat}
+            onOpenChat={(contact) => setCurrentTab("chat", contact)}
             preferences={preferences}
             chatNotice={chatNotice}
-            unreadNotifications={unread}
-            onNavigateNotifications={() => { setUnread(false); setCurrentTab("notifications"); }}
+
           />
         )}
 
         {currentTab === "partner" && (
-          <PartnerScreen
-            onBack={() => setCurrentTab("home")}
-            embedded
-          />
+          <div className="flex h-full flex-col"><CoupleSpace onBack={handleBackToHome} /></div>
         )}
 
         {currentTab === "profile" && (
-          <ProfileScreen
-            onOpenSettings={openSettings}
-            onBack={() => setCurrentTab("home")}
-            onNavigateSeparation={() => setCurrentTab("separation")}
-            onNavigateKyc={() => setCurrentTab("kyc")}
-            onNavigateNotifications={() => { setUnread(false); setCurrentTab("notifications"); }}
-            onSignOut={() => {
-                if (auth) void signOut(auth).catch(() => setChatNotice("Could not sign out. Please try again."));
-                else setState((previous) => ({ ...previous, currentUserId: null }));
-                setCurrentTab("login");
-              }}
-          />
+          <main className="h-full overflow-y-auto bg-[#FFF5FA] p-4">
+            <section className="mx-auto max-w-lg rounded-2xl border border-pink-100 bg-white p-5">
+              <h1 className="text-xl font-bold text-gray-900">My profile</h1>
+              <p className="mt-2 font-semibold text-gray-800">{currentUser?.fullName}</p>
+              <p className="mt-1 break-all text-sm text-gray-600">{currentUser?.email || currentUser?.phone}</p>
+              <a className="mt-5 block font-semibold text-pink-700" href="/settings/account/couple-profile">Edit shared profile</a>
+              <button type="button" className="mt-4 rounded-xl border border-pink-200 px-4 py-2 font-semibold text-pink-700"
+                onClick={() => {
+                  if (!auth) return;
+                  setSignOutError(false);
+                  void signOut(auth).then(() => setCurrentTab("login")).catch(() => setSignOutError(true));
+                }}>Log out</button>
+              {signOutError && <p role="alert" className="mt-2 text-sm text-pink-800">Could not log out. Please try again.</p>}
+            </section>
+          </main>
+        )}
+        {(["kyc", "separation", "notifications", "settings"] as AppTab[]).includes(currentTab) && (
+          <main className="h-full bg-[#FFF5FA] p-6">
+            <h1 className="text-xl font-bold text-gray-900">This page is unavailable</h1>
+            <button type="button" className="mt-3 font-semibold text-pink-700" onClick={() => setCurrentTab("profile")}>Back to profile</button>
+          </main>
         )}
       </div>
 

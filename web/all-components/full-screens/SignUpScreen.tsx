@@ -17,7 +17,7 @@ interface SignUpFormData {
 }
 
 export function SignUpScreen({ auth, onComplete, onPhone }: { auth: Auth | null; onComplete: () => void; onPhone: () => void }) {
-  const { state, setState } = useApp();
+  const { setState } = useApp();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -34,18 +34,18 @@ export function SignUpScreen({ auth, onComplete, onPhone }: { auth: Auth | null;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (!auth || busy) return;
     setError("");
     setBusy(true);
     try {
-      const account = auth ? (await createUserWithEmailAndPassword(auth, form.email.trim(), password)).user : null;
-      if (account) await updateProfile(account, { displayName: form.fullName.trim() }).catch(() => {});
-      const id = account?.uid ?? `u${state.users.length + 1}`;
+      const account = (await createUserWithEmailAndPassword(auth, form.email.trim(), password)).user;
+      await updateProfile(account, { displayName: form.fullName.trim() }).catch(() => {});
+      const id = account.uid;
       setState((previous) => ({
         ...previous,
         currentUserId: id,
         users: [...previous.users.filter((user) => user.id !== id), {
-          ...form, id, phone: "", email: account?.email ?? form.email, kycStatus: "none",
+          ...form, id, phone: "", email: account.email ?? form.email, kycStatus: "none",
           privacyHideName: false, privacyHidePhoto: false, relationState: "single",
         }],
       }));
@@ -139,8 +139,8 @@ Create your Jaanify account.
               }}
             />
 
-            {auth && <Input label="Password" type="password" autoComplete="new-password" minLength={6}
-              value={password} onChange={(event) => setPassword(event.target.value)} required />}
+            <Input label="Password" type="password" autoComplete="new-password" minLength={6}
+              value={password} onChange={(event) => setPassword(event.target.value)} required />
 
             {/* Gender Selection */}
             <div>
@@ -172,12 +172,12 @@ Create your Jaanify account.
               </div>
             </div>
 
-            {error && <p role="alert" className="text-sm text-pink-800">{error}</p>}
+            {(!auth || error) && <p role="alert" className="text-sm text-pink-800">{error || "Registration is unavailable in this build."}</p>}
             {/* Create Account */}
             <div className="pt-1">
               <Button
                 type="submit"
-                disabled={busy}
+                disabled={!auth || busy}
                 fullWidth
                 className="h-[46px] rounded-xl bg-gradient-to-r from-[#FF42A2] to-[#D90078] text-sm font-bold text-white shadow-[0_6px_18px_rgba(240,0,135,0.22)] transition-all active:scale-[0.98]"
               >
