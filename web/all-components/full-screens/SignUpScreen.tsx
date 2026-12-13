@@ -2,60 +2,61 @@
 "use client";
 
 import { useState } from "react";
+import { createUserWithEmailAndPassword, updateProfile, type Auth } from "firebase/auth";
 import { UserPlus, ShieldCheck } from "lucide-react";
 import { Input } from "../small-ui-parts/Input";
 import { Button } from "../small-ui-parts/Button";
 import { Gender } from "../../data-structures/app-types";
 import { useApp } from "../../app-state/AppContext";
 
-import PhoneInput from "react-phone-number-input";
-import "react-phone-number-input/style.css";
-import flags from "react-phone-number-input/flags";
-
 interface SignUpFormData {
   fullName: string;
   username: string;
   email: string;
-  phone: string;
   gender: Gender;
 }
 
-export function SignUpScreen({ onComplete }: { onComplete: () => void }) {
-  const { state, setState } = useApp();
+export function SignUpScreen({ auth, onComplete, onPhone }: { auth: Auth | null; onComplete: () => void; onPhone: () => void }) {
+  const { setState } = useApp();
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   const [form, setForm] = useState<SignUpFormData>({
     fullName: "",
     username: "",
     email: "",
-    phone: "",
     gender: "male",
   });
 
   const update = (key: keyof SignUpFormData, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.phone) return;
-
-    const newId = `u${state.users.length + 1}`;
-
-    setState((prev) => ({
-      ...prev,
-      currentUserId: newId,
-      users: [
-        ...prev.users,
-        {
-          id: newId,
-          ...form,
-          kycStatus: "none",
-          privacyHideName: false,
-          privacyHidePhoto: false,
-          relationState: "single",
-        },
-      ],
-    }));
-    onComplete();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!auth || busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      const account = (await createUserWithEmailAndPassword(auth, form.email.trim(), password)).user;
+      await updateProfile(account, { displayName: form.fullName.trim() }).catch(() => {});
+      const id = account.uid;
+      setState((previous) => ({
+        ...previous,
+        currentUserId: id,
+        users: [...previous.users.filter((user) => user.id !== id), {
+          ...form, id, phone: "", email: account.email ?? form.email, kycStatus: "none",
+          privacyHideName: false, privacyHidePhoto: false, relationState: "single",
+        }],
+      }));
+      onComplete();
+    } catch (cause) {
+      setError((cause as { code?: string }).code === "auth/email-already-in-use"
+        ? "This email already has an account. Log in below."
+        : "Could not create an account. Check your details and try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -80,11 +81,11 @@ export function SignUpScreen({ onComplete }: { onComplete: () => void }) {
             />
 
             <h1 className="text-[27px] font-black tracking-tight text-[#24121D] sm:text-[32px]">
-              Jaanify
+              Sign up with email
             </h1>
 
             <p className="mt-1 text-xs font-medium text-gray-500 sm:text-sm">
-              Real connections. Genuine trust.
+Create your Jaanify account.
             </p>
 
           </div>
@@ -138,24 +139,8 @@ export function SignUpScreen({ onComplete }: { onComplete: () => void }) {
               }}
             />
 
-            {/* Phone Number */}
-            <div className="min-w-0">
-              <label htmlFor="signup-phone" className="mb-1 block text-xs font-bold text-[#352330] sm:text-sm">
-                Phone Number
-              </label>
-
-              <div className="jaanify-phone flex h-[43px] items-center rounded-xl border border-gray-200 bg-[#FFFAFC] px-3 focus-within:border-[#F00087] focus-within:ring-1 focus-within:ring-[#F00087]/20">
-                <PhoneInput
-                  id="signup-phone"
-                  required
-                  flags={flags}
-                  international
-                  defaultCountry="PK"
-                  value={form.phone}
-                  onChange={(value) => update("phone", value || "")}
-                />
-              </div>
-            </div>
+            <Input label="Password" type="password" autoComplete="new-password" minLength={6}
+              value={password} onChange={(event) => setPassword(event.target.value)} required />
 
             {/* Gender Selection */}
             <div>
@@ -187,18 +172,24 @@ export function SignUpScreen({ onComplete }: { onComplete: () => void }) {
               </div>
             </div>
 
+            {(!auth || error) && <p role="alert" className="text-sm text-pink-800">{error || "Registration is unavailable in this build."}</p>}
             {/* Create Account */}
             <div className="pt-1">
               <Button
                 type="submit"
+                disabled={!auth || busy}
                 fullWidth
                 className="h-[46px] rounded-xl bg-gradient-to-r from-[#FF42A2] to-[#D90078] text-sm font-bold text-white shadow-[0_6px_18px_rgba(240,0,135,0.22)] transition-all active:scale-[0.98]"
               >
-                Create Account
+                {busy ? "Creating account…" : "Create Account"}
               </Button>
             </div>
 
           </form>
+
+          <button type="button" disabled={busy} onClick={onPhone}
+            className="mt-2 min-h-10 text-center text-sm font-semibold text-pink-700">Use phone number instead</button>
+          <a className="mt-2 text-center text-sm font-semibold text-pink-700" href="/login">Already have an account? Log in</a>
 
           {/* Footer */}
           <div className="mt-2 flex shrink-0 items-center justify-center gap-1.5">
@@ -225,54 +216,6 @@ export function SignUpScreen({ onComplete }: { onComplete: () => void }) {
           margin-bottom: 0;
         }
 
-        .jaanify-page .jaanify-phone .PhoneInput {
-          display: flex;
-          align-items: center;
-          gap: 7px;
-          width: 100%;
-        }
-
-        .jaanify-page .jaanify-phone .PhoneInputCountry {
-          display: flex;
-          align-items: center;
-          flex-shrink: 0;
-          gap: 4px;
-        }
-
-        .jaanify-page .jaanify-phone .PhoneInputCountrySelect {
-          background: transparent;
-          border: none;
-        }
-
-        .jaanify-page .jaanify-phone .PhoneInputCountryIcon {
-          width: 20px;
-          height: 15px;
-        }
-
-        .jaanify-page .jaanify-phone .PhoneInputInput {
-          width: 100%;
-          min-width: 0;
-          border: none;
-          outline: none;
-          background: transparent;
-          color: #24121D;
-          font-size: 14px;
-        }
-
-        @media (max-height: 700px) {
-          .jaanify-card {
-            padding-top: 10px;
-            padding-bottom: 10px;
-          }
-
-          .jaanify-card form {
-            gap: 5px;
-          }
-
-          .jaanify-card > div:first-child {
-            margin-bottom: 5px;
-          }
-        }
       `}</style>
 
     </div>

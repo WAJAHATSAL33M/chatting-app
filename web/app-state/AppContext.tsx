@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, ReactNode } from "react";
 import { AppState } from "../data-structures/app-types";
-import { INITIAL_APP_STATE } from "../fake-database/mock-data";
+
 
 interface AppContextType {
   state: AppState;
@@ -12,7 +12,10 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(INITIAL_APP_STATE);
+  const [state, setState] = useState<AppState>({
+    currentUserId: null, users: [], partnerLinks: [], separationRequests: [], invites: [],
+    chats: [], messages: [], lookupsRemainingToday: 0, isPremium: false,
+  });
 
   return (
     <AppContext.Provider value={{ state, setState }}>

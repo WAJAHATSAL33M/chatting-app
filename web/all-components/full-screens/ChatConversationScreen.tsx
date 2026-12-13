@@ -1109,7 +1109,7 @@ export function ChatConversationScreen({
               {contact.name}
             </h2>
             <p className="text-xs md:text-sm">
-              {contact.online ? (
+              {isSelf ? <span className="text-gray-500">Notes on this browser</span> : contact.online ? (
                 <span className="text-green-600 font-semibold">Online</span>
               ) : (
                 <span className="text-gray-500">
@@ -1121,6 +1121,7 @@ export function ChatConversationScreen({
         </div>
 
         <div className="flex items-center gap-1 md:gap-3">
+          {!isSelf && <>
           <button
             onClick={() => setCallType("audio")}
             className="p-2.5 rounded-full hover:bg-pink-50 text-[#E00078]"
@@ -1137,6 +1138,7 @@ export function ChatConversationScreen({
             <Video className="h-6 w-6" />
           </button>
 
+          </>}
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setShowMenu((previous) => !previous)}
