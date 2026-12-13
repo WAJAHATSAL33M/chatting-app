@@ -12,6 +12,7 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { createMediaKey, openMedia, pickMedia, removeMedia, uploadMedia } from "./media";
 import type { OpenedMedia, PickedMedia } from "./media";
 import { coupleFirebase } from "./firebase";
+import { PartnerChat } from "./PartnerChat";
 import { dateText, dayNumber, daysUntil, profileDefaults, profileLabels, sections } from "./model";
 
 type Client = NonNullable<ReturnType<typeof coupleFirebase>>;
@@ -144,7 +145,7 @@ function useRecord(db: Firestore, path: string | null, onlineOnly: boolean) {
 
 const acceptedImage = (value: unknown): value is string => typeof value === "string" && /^https:\/\//i.test(value);
 
-export function CoupleSpace({ onBack, profileOnly = false }: { onBack: () => void; profileOnly?: boolean }) {
+export function CoupleSpace({ onBack, profileOnly = false }: { onBack?: () => void; profileOnly?: boolean }) {
   const [client] = useState(() => {
     try { return coupleFirebase(); } catch { return null; }
   });
@@ -165,13 +166,13 @@ export function CoupleSpace({ onBack, profileOnly = false }: { onBack: () => voi
     finally { setBusy(false); }
   }
   return <View style={styles.page}>
-    <View style={styles.header}><Button label="Back" onPress={onBack} secondary /><Text style={styles.heading}>Couple Space</Text></View>
+    <View style={styles.header}>{onBack && <Button label="Back" onPress={onBack} secondary />}<Text style={styles.heading}>{onBack ? "Couple Space" : "Jaanify"}</Text></View>
     {!client ? <Text style={styles.message}>Couple Space authentication is unavailable in this build.</Text>
       : user === undefined ? <Text style={styles.message}>Checking your session…</Text>
       : user ? <Dashboard key={user.uid} client={client} user={user} profileOnly={profileOnly} />
       : <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <View style={styles.card}>
-          <Text style={styles.title}>Sign in to Couple Space</Text>
+          <Text style={styles.title}>Sign in to Jaanify</Text>
           <Text style={styles.message}>Use a Firebase account for sharing and private reminders.</Text>
           <TextInput accessibilityLabel="Email address" placeholder="Email address" autoCapitalize="none" keyboardType="email-address" style={styles.input} value={email} onChangeText={setEmail} />
           <TextInput accessibilityLabel="Password" placeholder="Password" secureTextEntry style={styles.input} value={password} onChangeText={setPassword} />
@@ -417,7 +418,7 @@ function Dashboard({ client, user, profileOnly }: { client: Client; user: User; 
       favorites.some((favorite) => favorite.id === item.id)));
   const authorName = (id: string) => id === user.uid ? own?.name || "You" : partner?.name || "Partner";
   const canEdit = (item: Entry) => section !== "notes" && (section !== "memories" || item.author === user.uid);
-  const sectionName = sections.find((item) => item.id === section)?.label;
+  const sectionName = section === "chat" ? "Partner chat" : sections.find((item) => item.id === section)?.label;
 
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
     {section !== "dashboard" && <View style={styles.line}>
@@ -467,6 +468,7 @@ function Dashboard({ client, user, profileOnly }: { client: Client; user: User; 
           </View>
         </View>)}
       </View>
+      {active && <Button label="Open partner chat" onPress={() => navigate("chat")} />}
       <View style={styles.tiles}>{sections.map(({ id, label }) =>
         <Pressable key={id} accessibilityRole="button" onPress={() => navigate(id)} style={styles.tile}>
           <Text style={styles.label}>{label}</Text><Text style={styles.chevron}>›</Text>
@@ -477,6 +479,10 @@ function Dashboard({ client, user, profileOnly }: { client: Client; user: User; 
           await signOut(auth);
         })} /></View>
     </>}
+
+    {section === "chat" && (active ?
+      <PartnerChat key={active.id} db={db} relationshipId={active.id} uid={user.uid} /> :
+      <Text style={styles.message}>Connect with a partner to open your conversation.</Text>)}
 
     {section === "profile" && <View style={styles.card}>
       <Fields fields={[...Object.entries(profileLabels).filter(([key]) => key !== "preferences").map(([key, label]) => t(key, label)), s("shared", "Share with connected partner")]}

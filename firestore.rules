@@ -76,6 +76,16 @@ service cloud.firestore {
       allow update: if activeMember(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','endedAt']) &&
         request.resource.data.active == false && request.resource.data.endedAt == request.time;
 
+      match /messages/{message} {
+        allow get: if activeMember(id);
+        allow list: if activeMember(id) && request.query.limit <= 50;
+        allow create: if activeMember(id) &&
+          request.resource.data.keys().hasAll(['text','author','createdAt']) &&
+          request.resource.data.keys().hasOnly(['text','author','createdAt']) &&
+          same(request.resource.data.author) && request.resource.data.createdAt == request.time &&
+          text(request.resource.data.text, 2000) && request.resource.data.text.size() > 0;
+      }
+
       match /{kind}/{entry} {
         allow get, list: if activeMember(id) && kind in ['dates','memories','wishlist','goals','notes'];
         allow create: if activeMember(id) && kind in ['dates','memories','wishlist','goals','notes'] &&
